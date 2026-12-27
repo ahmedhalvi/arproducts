@@ -708,15 +708,6 @@
         if (parsed.settings) state.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
         if (Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
         if (Array.isArray(parsed.products) && parsed.products.length) state.products = parsed.products;
-        // Sync products whose category is an old alias of "Spices" (e.g. "species") to the current spices category name
-        const spicesCat = state.categories.find((c) => c.id === "cat-spices");
-        if (spicesCat) {
-          const oldAliases = new Set(["species", "spices", "spice", "species / herbs", "spices / herbs"]);
-          state.products.forEach((p) => {
-            const k = String(p.category || "").trim().toLowerCase().replace(/\s+/g, " ");
-            if (oldAliases.has(k)) p.category = spicesCat.name;
-          });
-        }
         if (Array.isArray(parsed.promotions)) state.promotions = parsed.promotions;
         if (Array.isArray(parsed.reviews)) state.reviews = parsed.reviews;
         if (Array.isArray(parsed.users)) state.users = parsed.users;
@@ -1981,22 +1972,9 @@
 
       if (state.editingCategoryId) {
         const cat = state.categories.find((c) => c.id === state.editingCategoryId);
-        if (cat) {
-          const oldName = String(cat.name || "").trim().toLowerCase();
-          cat.name = name;
-          cat.subtitle = subtitle;
-          cat.icon = icon;
-          cat.image = image;
-          // Update existing products that had the old category name (or "species" alias)
-          state.products.forEach((p) => {
-            const pCat = String(p.category || "").trim().toLowerCase();
-            if (pCat === oldName || (cat.id === "cat-spices" && pCat === "species")) {
-              p.category = name;
-            }
-          });
-        }
+        if (cat) { cat.name = name; cat.subtitle = subtitle; cat.icon = icon; cat.image = image; }
         state.editingCategoryId = null;
-        showToast("Category & linked products updated.");
+        showToast("Category updated.");
       } else {
         state.categories.push({ id: "cat-" + Date.now(), name, subtitle, icon, image });
         showToast("Category added.");
