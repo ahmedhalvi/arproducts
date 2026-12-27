@@ -3,231 +3,644 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AR Products — Organic &amp; Homemade Essentials</title>
+  <title>AR Products - Organic Pakistani Store</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          colors: {
-            brand: { 900: "#064e3b", 800: "#065f46", 50: "#ecfdf5" },
-            cream: "#faf8f5"
-          },
           fontFamily: {
-            display: ["Georgia", "serif"],
-            sans: ["Inter", "system-ui", "sans-serif"]
+            sans: ["Inter", "system-ui", "sans-serif"],
+            nav: ["Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"],
+            display: ["Fraunces", "Georgia", "serif"]
+          },
+          colors: {
+            cream: "#FAF7F2",
+            brand: {
+              50: "#ECFDF5",
+              100: "#D1FAE5",
+              700: "#047857",
+              800: "#065F46",
+              900: "#064E3B",
+              950: "#022C22"
+            },
+            accent: {
+              400: "#FBBF24",
+              500: "#F59E0B",
+              600: "#D97706"
+            }
           }
         }
       }
     };
   </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { background-color: #FAF7F2; color: #1c1917; font-family: "Inter", system-ui, sans-serif; }
+    .font-display { font-family: "Fraunces", Georgia, serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideLeft {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes kenBurnsSlow {
+      0% { transform: scale(1) translate3d(0, 0, 0); }
+      50% { transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
+      100% { transform: scale(1) translate3d(0, 0, 0); }
+    }
+    @keyframes swaySlow {
+      0%, 100% { transform: rotate(-2.5deg); }
+      50% { transform: rotate(3.2deg); }
+    }
+    @keyframes swayMedium {
+      0%, 100% { transform: rotate(3.5deg); }
+      50% { transform: rotate(-3.5deg); }
+    }
+    @keyframes swayFast {
+      0%, 100% { transform: rotate(-4deg); }
+      50% { transform: rotate(4.5deg); }
+    }
+    @keyframes floatPollen {
+      0% { transform: translateY(0px) translateX(0px); opacity: 0; }
+      20% { opacity: 0.75; }
+      80% { opacity: 0.55; }
+      100% { transform: translateY(-90px) translateX(45px); opacity: 0; }
+    }
+    .animate-fade-in { animation: fadeIn 0.25s ease-out forwards; }
+    .animate-slide-left { animation: slideLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .animate-ken-burns { animation: kenBurnsSlow 28s ease-in-out infinite; }
+    .sway-slow { transform-origin: bottom center; animation: swaySlow 7.5s ease-in-out infinite; }
+    .sway-medium { transform-origin: bottom center; animation: swayMedium 5.6s ease-in-out infinite; }
+    .sway-fast { transform-origin: bottom center; animation: swayFast 4.2s ease-in-out infinite; }
+    .pollen-dot {
+      position: absolute;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(254, 243, 199, 0.95) 0%, rgba(245, 158, 11, 0.35) 70%, transparent 100%);
+      pointer-events: none;
+      animation: floatPollen linear infinite;
+    }
+    .group:hover .shop-dropdown,
+    .shop-dropdown.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .drag-over { outline: 2px dashed #064e3b; background: #ecfdf5 !important; }
+  </style>
 </head>
-<body class="bg-cream text-stone-900 min-h-screen flex flex-col">
-  <!-- Header -->
-  <header class="sticky top-0 z-30 bg-brand-900 text-white shadow">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <img id="brand-logo" src="./assets/logo.png" alt="Logo" class="w-9 h-9 rounded-lg object-cover bg-white/10" onerror="this.style.display='none'" />
-        <div class="truncate">
-          <h1 id="brand-name" class="font-display text-lg font-bold leading-tight truncate">AR Products</h1>
-          <p id="brand-subtitle" class="text-[11px] text-emerald-100/80 truncate">Handcrafted organic remedies &amp; pantry staples</p>
+<body class="min-h-screen flex flex-col selection:bg-brand-900 selection:text-white">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+      <a href="#top" class="flex items-center gap-3 shrink-0">
+        <div id="header-logo-container" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-brand-900 text-accent-400 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+          <i data-lucide="sprout" class="w-6 h-6"></i>
         </div>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button onclick="openCartModal()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">
-          Cart (<span id="cart-count">0</span>)
+        <div class="leading-tight">
+          <span id="header-brand-name" class="font-display text-lg sm:text-xl font-bold text-brand-900 block tracking-tight">AR Products</span>
+          <span class="font-nav text-[10px] tracking-[0.2em] uppercase text-stone-500 font-semibold">Pure &amp; Organic</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 font-nav text-[13px] font-semibold tracking-[0.01em] text-stone-700">
+        <a href="#top" class="hover:text-brand-900 transition-colors">Home</a>
+        <div class="relative group">
+          <button type="button" onclick="toggleShopDropdown(event)" class="inline-flex items-center gap-1 hover:text-brand-900 transition-colors py-2">
+            Shop <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </button>
+          <div id="shop-dropdown-menu" class="shop-dropdown invisible opacity-0 translate-y-2 transition-all duration-200 absolute left-0 top-full w-60 bg-white rounded-2xl shadow-xl border border-stone-200 p-2 z-50">
+            <div id="shop-dropdown-items" class="space-y-0.5"></div>
+          </div>
+        </div>
+        <a href="#about" class="hover:text-brand-900 transition-colors">About Us</a>
+        <a href="#reviews" class="hover:text-brand-900 transition-colors">Reviews</a>
+        <a href="#contact" class="hover:text-brand-900 transition-colors">Contact</a>
+      </nav>
+
+      <div class="flex items-center gap-2 font-nav">
+        <div class="hidden sm:flex items-center bg-stone-100 rounded-full px-3.5 py-2 border border-stone-200/80 focus-within:border-brand-700 focus-within:bg-white transition-all w-44 lg:w-56">
+          <i data-lucide="search" class="w-4 h-4 text-stone-400 mr-2 shrink-0"></i>
+          <input id="search-input" type="text" oninput="handleSearch(this.value)" placeholder="Search oils, spices..." class="bg-transparent text-xs sm:text-sm outline-none w-full text-stone-800 placeholder:text-stone-400" />
+        </div>
+        <button type="button" onclick="openAuthOrProfile()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold tracking-wide text-stone-800 transition-colors">
+          <i data-lucide="user" class="w-4 h-4 text-brand-800"></i>
+          <span id="header-account-label">Login / Account</span>
         </button>
-        <button onclick="openAdminModal()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold">
-          Admin
+        <button id="header-admin-logout-btn" type="button" onclick="logoutAdmin()" class="hidden items-center gap-1 px-3 py-2 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 transition-colors">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Logout</span>
+        </button>
+        <button type="button" onclick="openCart()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold tracking-wide shadow-sm transition-colors">
+          <i data-lucide="shopping-bag" class="w-4 h-4 text-accent-400"></i>
+          <span>Cart</span>
+          <span id="cart-badge" class="px-1.5 py-0.5 rounded-full bg-accent-500 text-brand-950 text-[11px] font-bold">0</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Storefront -->
-  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div id="category-pills" class="flex flex-wrap gap-2"></div>
-      <input id="search-input" oninput="renderProducts()" placeholder="Search products..." class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-sm w-full sm:w-60 outline-none" />
+  <!-- Hero Section with Animated Nature Scene -->
+  <section id="top" class="relative overflow-hidden bg-brand-950 text-white">
+    <div class="absolute inset-0 pointer-events-none overflow-hidden">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full object-cover animate-ken-burns opacity-95" aria-hidden="true">
+        <defs>
+          <linearGradient id="forestSky" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#042f24" />
+            <stop offset="48%" stop-color="#065f46" />
+            <stop offset="82%" stop-color="#92400e" />
+            <stop offset="100%" stop-color="#d97706" />
+          </linearGradient>
+          <radialGradient id="sunGlow" cx="76%" cy="22%" r="36%">
+            <stop offset="0%" stop-color="#fde68a" stop-opacity="0.72" />
+            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#022c22" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="1600" height="900" fill="url(#forestSky)" />
+        <rect width="1600" height="900" fill="url(#sunGlow)" />
+        <path d="M0 540 Q320 430 680 510 T1600 470 L1600 900 L0 900 Z" fill="#064e3b" opacity="0.62" />
+        <path d="M0 610 Q140 530 280 595 Q440 500 620 580 Q820 510 1040 590 Q1280 520 1600 600 L1600 900 L0 900 Z" fill="#03362a" opacity="0.82" />
+        <g fill="#022c22" opacity="0.85">
+          <polygon points="110,630 155,450 200,630" />
+          <polygon points="195,640 250,415 305,640" />
+          <polygon points="340,635 385,485 430,635" />
+          <polygon points="960,635 1015,440 1070,635" />
+          <polygon points="1110,645 1175,395 1240,645" />
+          <polygon points="1290,640 1350,460 1410,640" />
+          <polygon points="1430,635 1495,430 1560,635" />
+        </g>
+        <path d="M0 695 Q420 640 860 705 T1600 675 L1600 900 L0 900 Z" fill="#022c22" opacity="0.92" />
+      </svg>
+      <img
+        src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1800&q=80"
+        alt=""
+        onerror="this.style.display='none'"
+        class="absolute inset-0 w-full h-full object-cover opacity-75 animate-ken-burns"
+      />
+      <div class="absolute inset-0" style="background: linear-gradient(115deg, rgba(2,44,34,0.62) 0%, rgba(6,78,59,0.34) 55%, rgba(2,44,34,0.58) 100%);"></div>
+      <div id="hero-pollen-layer" class="absolute inset-0"></div>
+      <div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-brand-950/95 via-brand-900/50 to-transparent"></div>
+      <div id="hero-swaying-crops" class="absolute inset-x-0 bottom-0 h-24"></div>
     </div>
-    <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-7 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-xs font-medium text-amber-200">
+          <span class="w-2 h-2 rounded-full bg-accent-400"></span>
+          100% Pure &amp; Authentic Pakistani Quality
+        </div>
+        <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight">
+          Nature&rsquo;s Finest <span class="text-accent-400">Herbal Oils</span>, Spices &amp; Pickles
+        </h1>
+        <p id="hero-subtitle" class="text-base sm:text-lg text-stone-200/90 max-w-xl leading-relaxed">
+          Handcrafted organic remedies, freshly ground aromatic masalas, traditional homemade achaar, and ready-to-cook frozen delicacies delivered straight to your doorstep.
+        </p>
+        <div class="flex flex-wrap items-center gap-3.5">
+          <a href="#catalog" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm shadow-lg transition-all">
+            Shop Collection <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a href="#about" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm backdrop-blur-sm transition-all">
+            Our Promise
+          </a>
+        </div>
+        <div class="grid grid-cols-3 gap-4 pt-4 border-t border-white/15 max-w-md">
+          <div>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-accent-400">100%</p>
+            <p class="text-xs text-stone-300">Pure Ingredients</p>
+          </div>
+          <div>
+            <p id="hero-categories-count" class="font-display text-2xl sm:text-3xl font-bold text-white">4+</p>
+            <p class="text-xs text-stone-300">Core Categories</p>
+          </div>
+          <div>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-accent-400">Fast</p>
+            <p class="text-xs text-stone-300">Nationwide Delivery</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div id="hero-category-cards" class="grid grid-cols-2 gap-3.5 sm:gap-4"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Product Catalog -->
+  <main id="catalog" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-accent-600 mb-1">Our Collection</p>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-brand-900">Explore Pure Products</h2>
+      </div>
+      <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+    </div>
+    <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
   </main>
 
-  <!-- Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-semibold shadow-lg"></div>
-
-  <!-- Cart Modal -->
-  <div id="cart-modal" class="fixed inset-0 z-40 hidden bg-black/50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <h2 class="font-display text-xl font-bold text-brand-900">Your Cart</h2>
-        <button onclick="closeCartModal()" class="px-2.5 py-1 rounded-lg bg-stone-100 text-xs font-bold">✕</button>
+  <!-- Why Choose Us -->
+  <section id="about" class="bg-white border-y border-stone-200/80 py-14 sm:py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <p id="about-eyebrow" class="text-xs font-bold uppercase tracking-[0.18em] text-accent-600 mb-1.5">Why Choose Us</p>
+        <h2 id="about-heading" class="font-display text-3xl sm:text-4xl font-bold text-brand-900">Crafted With Tradition &amp; Care</h2>
       </div>
-      <div id="cart-items" class="space-y-2 text-sm"></div>
-      <form onsubmit="submitOrder(event)" class="space-y-2.5 border-t pt-3">
-        <input required name="fullName" placeholder="Full Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
-        <input required name="phone" placeholder="Phone (03xx...)" class="w-full px-3 py-2 text-sm border rounded-xl" />
-        <div class="grid grid-cols-2 gap-2">
-          <input required name="city" placeholder="City" class="px-3 py-2 text-sm border rounded-xl" />
-          <input required name="area" placeholder="Area" class="px-3 py-2 text-sm border rounded-xl" />
+      <div id="about-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+    </div>
+  </section>
+
+  <!-- Moderated Customer Reviews (Above Footer) -->
+  <section id="reviews" class="relative overflow-hidden py-10 sm:py-12 border-b border-stone-200/80 bg-[#F6F2EA]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6 pb-5 border-b border-stone-200/90">
+        <div>
+          <p class="font-nav text-xs font-bold uppercase tracking-[0.2em] text-accent-600 mb-1.5">Community Feedback</p>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">Customer Reviews</h2>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1">Verified and anonymous reviews are checked by our team before publishing.</p>
         </div>
-        <input required name="address" placeholder="Street Address" class="w-full px-3 py-2 text-sm border rounded-xl" />
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Place Order (COD)</button>
-      </form>
+        <div id="reviews-summary-card" class="flex flex-wrap sm:flex-nowrap items-center gap-4 px-4 py-3 rounded-2xl bg-white border border-stone-200/90 shadow-xs self-start lg:self-auto">
+          <div>
+            <p class="font-nav text-[10px] uppercase tracking-[0.16em] font-semibold text-stone-400">Rating</p>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="reviews-avg-score" class="font-display text-3xl font-bold text-brand-900">5.0</span>
+              <span id="reviews-avg-stars" class="text-accent-500 text-sm tracking-tight">★★★★★</span>
+            </div>
+          </div>
+          <div class="h-10 w-px bg-stone-200"></div>
+          <div id="reviews-breakdown" class="space-y-1 min-w-[132px] text-[10px] text-stone-500"></div>
+          <div class="h-10 w-px bg-stone-200 hidden sm:block"></div>
+          <div class="text-xs text-stone-600 font-nav">
+            <p id="reviews-total-count" class="font-bold text-stone-900">1 Review</p>
+            <p class="text-stone-400">Moderated</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div id="approved-reviews-list" class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+        <form onsubmit="submitReview(event)" class="lg:col-span-4 bg-white p-5 rounded-2xl border border-stone-200/90 shadow-xs space-y-3">
+          <div class="flex items-center justify-between pb-2 border-b border-stone-100">
+            <h3 class="font-display text-xl font-bold text-brand-900">Write a Review</h3>
+            <span class="font-nav text-[11px] font-semibold text-brand-800 bg-brand-50 px-2.5 py-0.5 rounded-full">Moderated</span>
+          </div>
+
+          <div>
+            <label class="font-nav text-xs font-semibold text-stone-600 block mb-1">Your Rating</label>
+            <input type="hidden" id="review-rating-input" name="rating" value="5" />
+            <div id="review-star-picker" class="flex items-center gap-1 flex-wrap">
+              <button type="button" onclick="setReviewRating(1)" data-star="1" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(2)" data-star="2" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(3)" data-star="3" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(4)" data-star="4" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(5)" data-star="5" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <span id="review-rating-label" class="ml-1 font-nav text-xs font-semibold text-stone-600">5 / 5 Excellent</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="font-nav text-xs font-semibold text-stone-600 block mb-1">Name <span class="text-stone-400 font-normal">(optional)</span></label>
+            <input id="review-name" name="name" placeholder="Anonymous" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none focus:border-brand-700 bg-stone-50/60 focus:bg-white transition-colors" />
+          </div>
+
+          <div>
+            <label class="font-nav text-xs font-semibold text-stone-600 block mb-1">Your Review *</label>
+            <textarea required name="comment" rows="2" placeholder="Share your experience with our oils, spices, or pickles..." class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none focus:border-brand-700 bg-stone-50/60 focus:bg-white transition-colors"></textarea>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-nav font-semibold text-sm transition-colors">Submit for Moderation</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer id="contact" class="bg-brand-950 text-stone-300 pt-14 pb-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-white/10">
+        <div class="space-y-3">
+          <h3 id="footer-brand-name" class="font-display text-2xl font-bold text-white">AR Products</h3>
+          <p class="text-sm text-stone-400 leading-relaxed">Authentic Pakistani herbal oils, stone-ground spices, homemade pickles, and frozen items.</p>
+          <div id="footer-social-icons" class="flex items-center gap-2.5 pt-1"></div>
+        </div>
+        <div class="space-y-2 text-sm">
+          <h4 class="font-semibold text-white uppercase tracking-wider text-xs mb-3">Contact Us</h4>
+          <p>WhatsApp: <span id="footer-whatsapp" class="text-accent-400 font-medium">+923001234567</span></p>
+          <p>Email: <span id="footer-email" class="text-stone-200">orders@arproducts.pk</span></p>
+          <p id="footer-address" class="text-stone-400">Shop 14, Organic Market, Karachi, Pakistan</p>
+        </div>
+        <div class="space-y-2 text-sm">
+          <h4 class="font-semibold text-white uppercase tracking-wider text-xs mb-3">Quick Links</h4>
+          <ul class="space-y-1.5">
+            <li><a href="#top" class="hover:text-accent-400 transition-colors">Home</a></li>
+            <li><a href="#catalog" class="hover:text-accent-400 transition-colors">Shop Collection</a></li>
+            <li><a href="#about" class="hover:text-accent-400 transition-colors">Why Choose Us</a></li>
+            <li><a href="#reviews" class="hover:text-accent-400 transition-colors">Customer Reviews</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
+        <p>&copy; <span id="footer-year">2026-27</span> 9ScaleDigital. <span id="footer-copy-brand">AR Products</span>. All rights reserved.</p>
+        <p>Cash on Delivery &amp; WhatsApp Order Support</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Product Detail Modal -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeProductModal()">
+    <div id="product-modal-content" class="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2 animate-fade-in"></div>
+  </div>
+
+  <!-- Slide-Over Cart & Checkout Drawer -->
+  <div id="cart-drawer" class="fixed inset-0 z-50 hidden justify-end bg-black/55 backdrop-blur-xs" onclick="if(event.target===this) closeCart()">
+    <div class="w-full max-w-lg bg-white h-full flex flex-col shadow-2xl animate-slide-left">
+      <div class="px-5 py-4 bg-brand-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shopping-bag" class="w-5 h-5 text-accent-400"></i>
+          <h3 id="cart-drawer-title" class="font-display text-lg font-bold">Your Cart</h3>
+        </div>
+        <button type="button" onclick="closeCart()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="cart-drawer-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+      <div id="cart-drawer-footer" class="p-5 border-t border-stone-200 bg-cream space-y-3"></div>
     </div>
   </div>
 
-  <!-- Admin Modal -->
-  <div id="admin-modal" class="fixed inset-0 z-40 hidden bg-black/50 items-center justify-center p-4">
-    <div class="bg-cream rounded-2xl max-w-6xl w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto border border-stone-200">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
-        <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="font-display text-xl font-bold text-brand-900 mr-2">Admin Dashboard</h2>
-          <button onclick="switchAdminTab('products')" id="tab-products" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-900 text-white">Products</button>
-          <button onclick="switchAdminTab('orders')" id="tab-orders" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-stone-700">Orders</button>
-          <button onclick="switchAdminTab('settings')" id="tab-settings" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-stone-700">Settings &amp; Sheet</button>
+  <!-- Auth / User Profile Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeAuthModal()">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-fade-in">
+      <div class="px-6 py-4 bg-brand-900 text-white flex items-center justify-between">
+        <h3 id="auth-modal-title" class="font-display text-lg font-bold">Account</h3>
+        <button type="button" onclick="closeAuthModal()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="auth-modal-body" class="p-6 max-h-[82vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Admin / SuperUser Panel Modal -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-2 sm:p-4" onclick="if(event.target===this) closeAdminPanel()">
+    <div class="bg-cream rounded-3xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-fade-in">
+      <div class="px-6 py-4 bg-brand-950 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shield-check" class="w-5 h-5 text-accent-400"></i>
+          <h3 id="admin-panel-heading" class="font-display text-lg sm:text-xl font-bold">Admin Dashboard</h3>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="syncStoreToSheet('save_store')" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold">Sync to Sheet</button>
-          <button onclick="closeAdminModal()" class="px-3 py-1.5 rounded-xl bg-stone-200 text-xs font-bold">✕</button>
+          <button type="button" onclick="pullStoreFromRepo(true)" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Sync Repo</button>
+          <button type="button" onclick="publishStoreToRepo()" class="px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-xs font-semibold">Publish JSON</button>
+          <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Logout</button>
+          <button type="button" onclick="closeAdminPanel()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
       </div>
-      <div id="admin-content"></div>
+
+      <div class="bg-white border-b border-stone-200 px-4 sm:px-6 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+        <button id="admin-tab-products" type="button" onclick="switchAdminTab('products')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-brand-900 text-brand-900 flex items-center gap-2 whitespace-nowrap">Products</button>
+        <button id="admin-tab-categories" type="button" onclick="switchAdminTab('categories')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Categories <span id="admin-categories-count" class="px-1.5 py-0.5 rounded-full bg-stone-100 text-[11px]">0</span></button>
+        <button id="admin-tab-orders" type="button" onclick="switchAdminTab('orders')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Orders <span id="admin-orders-count" class="px-1.5 py-0.5 rounded-full bg-stone-100 text-[11px]">0</span></button>
+        <button id="admin-tab-promotions" type="button" onclick="switchAdminTab('promotions')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Promotions</button>
+        <button id="admin-tab-reviews" type="button" onclick="switchAdminTab('reviews')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Reviews <span id="admin-pending-reviews-count" class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px]">0</span></button>
+        <button id="admin-tab-users" type="button" onclick="switchAdminTab('users')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Users <span id="admin-users-count" class="px-1.5 py-0.5 rounded-full bg-stone-100 text-[11px]">0</span></button>
+        <button id="admin-tab-settings" type="button" onclick="switchAdminTab('settings')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Settings &amp; Social</button>
+      </div>
+
+      <div id="admin-content" class="flex-1 overflow-y-auto p-4 sm:p-6"></div>
     </div>
   </div>
+
+  <!-- Custom Delete Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-fade-in">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="font-display text-lg font-bold text-stone-900">Confirm Delete</h4>
+          <p id="confirm-modal-message" class="text-xs text-stone-600 mt-0.5">Are you sure you want to delete this item?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700">Cancel</button>
+        <button id="confirm-modal-yes-btn" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-semibold text-white">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Product Share Modal -->
+  <div id="share-modal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeShareModal()">
+    <div id="share-modal-content" class="bg-white rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl animate-fade-in"></div>
+  </div>
+
+  <!-- Floating Contact on WhatsApp Button -->
+  <a id="floating-whatsapp-btn" href="https://wa.me/923001234567" target="_blank" rel="noopener noreferrer" title="Contact on WhatsApp" aria-label="Contact on WhatsApp" class="fixed bottom-4 left-4 z-40 w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shadow-lg border border-emerald-400/40 transition-transform hover:scale-105">
+    <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.33-1.66a11.88 11.88 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.76.98 1-3.66-.24-.38a9.87 9.87 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.89-9.89 9.89zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>
+  </a>
 
   <script>
     const STORAGE_KEY = "ar_products_store_v2";
-    // Apna deployed Google Apps Script Web App URL yahan paste kar sakte ho:
+    const BUILD_VERSION = "2026-12-28-v4";
+    const SHARED_STORE_PATH = "./data/store.json";
     const DEFAULT_SHEET_WEBHOOK = "";
-
-    const FALLBACK_SVG =
-      "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22240%22%3E%3Crect fill=%22%23064e3b%22 width=%22400%22 height=%22240%22/%3E%3Ctext x=%2250%25%22 y=%2254%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%23fde68a%22 font-size=%2264%22 font-family=%22Georgia,serif%22%3EAR%3C/text%3E%3C/svg%3E";
-
-    const DEFAULT_STATE = {
-      selectedCategory: "All",
-      cart: [],
-      orders: [],
-      categories: [
-        { id: "cat-1", name: "Herbal Oil" },
-        { id: "cat-2", name: "Spices" },
-        { id: "cat-3", name: "Pickles" },
-        { id: "cat-4", name: "Frozen Items" }
-      ],
-      products: [
-        { id: "p-1", name: "Amla & Shikakai Herbal Hair Oil", category: "Herbal Oil", image: "./assets/oil-1.jpg", stock: 20, description: "Cold-pressed organic hair oil.", variations: [{ label: "100ml", price: 550, originalPrice: 680 }] },
-        { id: "p-2", name: "Red Chilli Powder", category: "Spices", image: "./assets/spice-1.jpg", stock: 20, description: "Freshly ground pure chillies.", variations: [{ label: "250g", price: 420 }] },
-        { id: "p-3", name: "Mixed Village Achaar", category: "Pickles", image: "./assets/pickle-1.jpg", stock: 20, description: "Traditional homemade pickle.", variations: [{ label: "500g", price: 650 }] },
-        { id: "p-4", name: "Lachedar Frozen Parathas", category: "Frozen Items", image: "./assets/frozen-1.jpg", stock: 20, description: "Flaky ready-to-cook parathas.", variations: [{ label: "5 pack", price: 520 }] }
-      ],
-      settings: {
-        brandName: "AR Products",
-        logoUrl: "./assets/logo.png",
-        heroSubtitle: "Handcrafted organic remedies & pantry staples",
-        deliveryCharges: 250,
-        sheetWebhookUrl: DEFAULT_SHEET_WEBHOOK
-      },
-      adminTab: "products",
-      editingProductId: null
+    const DEFAULT_EMAILJS_CONFIG = {
+      publicKey: "",
+      serviceId: "",
+      templateId: "",
+      otpWebhookUrl: ""
     };
 
-    function cloneDefaultState() {
-      try {
-        if (typeof structuredClone === "function") return structuredClone(DEFAULT_STATE);
-      } catch (_) {}
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
-    let state = cloneDefaultState();
-
-    function escapeHTML(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[m]));
-    }
-
-    function formatPKR(n) {
-      return "Rs. " + Number(n || 0).toLocaleString();
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add("hidden"), 2500);
-    }
-
-    function saveState() {
-      try {
-        const snapshot = {
-          categories: state.categories,
-          products: state.products,
-          orders: state.orders,
-          settings: state.settings
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-      } catch (err) {
-        console.error("saveState error:", err);
+    const DEFAULT_SETTINGS = {
+      brandName: "AR Products",
+      logoUrl: "./assets/logo.png",
+      githubSync: {
+        enabled: false,
+        owner: "ahmedhalvi",
+        repo: "arproducts",
+        branch: "main",
+        token: "",
+        sessionOnlyToken: true,
+        autoPublishJson: true
+      },
+      sheetWebhookUrl: DEFAULT_SHEET_WEBHOOK,
+      emailOtp: { ...DEFAULT_EMAILJS_CONFIG },
+      heroSubtitle: "Handcrafted organic remedies, freshly ground aromatic masalas, traditional homemade achaar, and ready-to-cook frozen delicacies delivered straight to your doorstep.",
+      email: "orders@arproducts.pk",
+      whatsapp: "923001234567",
+      address: "Shop 14, Organic Market, Karachi, Pakistan",
+      deliveryCharges: 250,
+      freeDeliveryThreshold: 5000,
+      aboutEyebrow: "Why Choose Us",
+      aboutHeading: "Crafted With Tradition & Care",
+      aboutCards: [
+        { title: "Cold-Pressed & Pure", description: "Extracted without harsh solvents to keep natural nutrients, aroma, and potency intact." },
+        { title: "Small-Batch Freshness", description: "Spices are ground in small batches and pickles are cured traditionally for authentic taste." },
+        { title: "Nationwide Delivery", description: "Carefully sealed packaging with Cash on Delivery and direct WhatsApp order support." }
+      ],
+      adminEmail: "admin@arproducts.pk",
+      adminPassword: "ChangeMe@123",
+      superUserEmail: "superuser@arproducts.pk",
+      superUserPassword: "SuperChangeMe@123",
+      social: {
+        facebook: { enabled: true, url: "https://facebook.com" },
+        instagram: { enabled: true, url: "https://instagram.com" },
+        tiktok: { enabled: true, url: "https://tiktok.com" }
       }
-    }
+    };
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
-        if (Array.isArray(parsed.products) && parsed.products.length) state.products = parsed.products;
-        if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
-        if (parsed.settings && typeof parsed.settings === "object") {
-          state.settings = {
-            ...DEFAULT_STATE.settings,
-            ...parsed.settings,
-            sheetWebhookUrl: parsed.settings.sheetWebhookUrl || DEFAULT_SHEET_WEBHOOK
-          };
-        }
-      } catch (err) {
-        console.error("loadState error:", err);
+    const DEFAULT_CATEGORIES = [
+      { id: "cat-oil", name: "Herbal Oil", subtitle: "Cold-pressed hair & wellness oils.", icon: "💧" },
+      { id: "cat-spices", name: "Spices", subtitle: "Aromatic stone-ground masalas.", icon: "🌶️" },
+      { id: "cat-pickles", name: "Pickles", subtitle: "Traditional mustard oil achaar.", icon: "🫙" },
+      { id: "cat-frozen", name: "Frozen Items", subtitle: "Freshly sealed parathas & kebabs.", icon: "❄️" }
+    ];
+
+    const DEFAULT_PRODUCTS = [
+      {
+        id: "prod-oil-1",
+        name: "Amla & Shikakai Herbal Hair Oil",
+        category: "Herbal Oil",
+        image: "./assets/oil-1.jpg",
+        stock: 20,
+        description: "Cold-pressed pure mustard and coconut base infused with Amla, Shikakai, Reetha, and Rosemary for thicker, stronger hair.",
+        bulkMinUnits: 3,
+        bulkDiscountAmount: 150,
+        variations: [
+          { label: "100ml", price: 550, originalPrice: 680 },
+          { label: "250ml", price: 1150, originalPrice: 1350 },
+          { label: "500ml", price: 2100 }
+        ]
+      },
+      {
+        id: "prod-spice-1",
+        name: "Red Chilli Powder",
+        category: "Spices",
+        image: "./assets/spice-1.jpg",
+        stock: 20,
+        description: "Sun-dried whole red chillies finely ground in small batches for rich natural color and balanced heat.",
+        variations: [
+          { label: "250g", price: 420, originalPrice: 480 },
+          { label: "500g", price: 790 },
+          { label: "1kg", price: 1500 }
+        ]
+      },
+      {
+        id: "prod-pickle-1",
+        name: "Mixed Village Achaar",
+        category: "Pickles",
+        image: "./assets/pickle-1.jpg",
+        stock: 20,
+        description: "Raw mango, lemon, green chilli, and carrot cured in pure sarson oil with fenugreek and nigella seeds.",
+        variations: [
+          { label: "500g", price: 650, originalPrice: 750 },
+          { label: "1kg", price: 1200 }
+        ]
+      },
+      {
+        id: "prod-frozen-1",
+        name: "Lachedar Frozen Parathas",
+        category: "Frozen Items",
+        image: "./assets/frozen-1.jpg",
+        stock: 20,
+        description: "Flaky multi-layered parathas ready from tawa in 3 minutes with zero artificial dough conditioners.",
+        variations: [
+          { label: "5 pcs", price: 520 },
+          { label: "10 pcs", price: 980 }
+        ]
       }
+    ];
+
+    const state = {
+      settings: structuredClone(DEFAULT_SETTINGS),
+      categories: structuredClone(DEFAULT_CATEGORIES),
+      products: structuredClone(DEFAULT_PRODUCTS),
+      promotions: [],
+      reviews: [
+        { id: "rev-1", name: "Ayesha K.", rating: 5, comment: "The herbal hair oil and red chilli powder quality is genuinely fresh.", status: "approved", date: "2026-11-12" }
+      ],
+      users: [],
+      orders: [],
+      cart: [],
+      currentUser: null,
+      isAdmin: false,
+      isSuperUser: false,
+      activeCategory: "All",
+      searchQuery: "",
+      adminTab: "products",
+      editingProductId: null,
+      editingCategoryId: null,
+      draftProductVariants: [],
+      modalProductId: null,
+      modalVariationIdx: 0,
+      modalQty: 1,
+      cartView: "cart",
+      lastOrder: null,
+      authTab: "login",
+      userOrderFilter: "All",
+      selectedAvatar: "🌿",
+      captchaA: 4,
+      captchaB: 5,
+      otpSentCode: "",
+      otpVerified: false,
+      checkoutCoords: { lat: 24.8138, lng: 67.0299 },
+      leafletMap: null,
+      leafletMarker: null,
+      pendingDeleteCallback: null,
+      sessionToken: ""
+    };
+
+    let cloudDb = null;
+    let cloudUser = null;
+    let cloudAppId = "arproducts-store";
+
+    function getActiveGitHubToken() {
+      const gh = state.settings?.githubSync || {};
+      if (gh.sessionOnlyToken) return state.sessionToken || "";
+      return state.sessionToken || gh.token || "";
     }
 
-    async function loadStoreFromSheet() {
-      const url = (state.settings.sheetWebhookUrl || DEFAULT_SHEET_WEBHOOK || "").trim();
-      if (!url || !/^https?:\/\//i.test(url)) return;
+    function getSheetApiUrl() {
+      return String(state.settings?.sheetWebhookUrl || DEFAULT_SHEET_WEBHOOK || "").trim();
+    }
+
+    async function loadStoreFromSheet(notify = false) {
+      const url = getSheetApiUrl();
+      if (!url) return false;
       try {
-        const res = await fetch(`${url}?action=store&t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return;
+        const sep = url.includes("?") ? "&" : "?";
+        const res = await fetch(`${url}${sep}action=store&t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return false;
         const data = await res.json();
-        if (data && data.ok && data.store) {
-          const s = data.store;
-          if (Array.isArray(s.categories) && s.categories.length) state.categories = s.categories;
-          if (Array.isArray(s.products) && s.products.length) state.products = s.products;
-          if (Array.isArray(s.orders)) state.orders = s.orders;
-          if (s.settings && typeof s.settings === "object") {
-            state.settings = {
-              ...DEFAULT_STATE.settings,
-              ...s.settings,
-              sheetWebhookUrl: s.settings.sheetWebhookUrl || url
-            };
-          }
-          saveState();
-          renderAll();
+        const payload = data?.store || data;
+        if (!payload || typeof payload !== "object") return false;
+        applySharedStoreSnapshot(payload);
+        if (Array.isArray(payload.orders) && (state.isAdmin || state.isSuperUser)) {
+          state.orders = payload.orders;
         }
-      } catch (err) {
-        console.error("loadStoreFromSheet error:", err);
+        renderAll();
+        if (notify) showToast("Synced from Google Sheet.");
+        return true;
+      } catch (_) {
+        if (notify) showToast("Sheet sync failed; using cached store.");
+        return false;
       }
     }
 
     async function syncStoreToSheet(action = "save_store", extra = {}) {
-      const url = (state.settings.sheetWebhookUrl || DEFAULT_SHEET_WEBHOOK || "").trim();
-      if (!url || !/^https?:\/\//i.test(url)) {
-        return showToast("Add Apps Script URL in Settings first.");
-      }
+      const url = getSheetApiUrl();
+      if (!url) return false;
       try {
         await fetch(url, {
           method: "POST",
@@ -235,292 +648,1447 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
+            updatedAt: new Date().toISOString(),
             store: {
+              settings: {
+                ...state.settings,
+                githubSync: {
+                  enabled: Boolean(state.settings?.githubSync?.enabled),
+                  owner: state.settings?.githubSync?.owner || "ahmedhalvi",
+                  repo: state.settings?.githubSync?.repo || "arproducts",
+                  branch: state.settings?.githubSync?.branch || "main",
+                  sessionOnlyToken: true,
+                  autoPublishJson: Boolean(state.settings?.githubSync?.autoPublishJson)
+                }
+              },
               categories: state.categories,
               products: state.products,
-              orders: state.orders,
-              settings: state.settings
+              promotions: state.promotions,
+              reviews: state.reviews.filter((r) => r.status === "approved"),
+              orders: state.orders
             },
             ...extra
           })
         });
-        showToast("Synced to Google Sheet.");
-      } catch (err) {
-        console.error("syncStoreToSheet error:", err);
-        showToast("Sheet sync failed.");
+        return true;
+      } catch (_) {
+        return false;
       }
     }
 
-    function renderHeader() {
-      document.getElementById("brand-name").textContent = state.settings.brandName || "AR Products";
-      document.getElementById("brand-subtitle").textContent = state.settings.heroSubtitle || "";
-      const logo = document.getElementById("brand-logo");
-      logo.src = state.settings.logoUrl || "./assets/logo.png";
-      logo.style.display = "block";
-      document.getElementById("cart-count").textContent = state.cart.reduce((sum, i) => sum + i.qty, 0);
+    function applySharedStoreSnapshot(d) {
+      if (!d || typeof d !== "object") return;
+      const currentToken = getActiveGitHubToken();
+      if (d.settings && typeof d.settings === "object") {
+        const safeSettings = { ...d.settings };
+        if (safeSettings.githubSync) {
+          const { token: _ignoredToken, ...safeGh } = safeSettings.githubSync;
+          state.settings = {
+            ...DEFAULT_SETTINGS,
+            ...safeSettings,
+            githubSync: {
+              ...DEFAULT_SETTINGS.githubSync,
+              ...state.settings.githubSync,
+              ...safeGh,
+              token: state.settings.githubSync?.sessionOnlyToken ? "" : (state.settings.githubSync?.token || "")
+            },
+            emailOtp: { ...DEFAULT_SETTINGS.emailOtp, ...(safeSettings.emailOtp || {}) },
+            social: { ...DEFAULT_SETTINGS.social, ...(safeSettings.social || {}) }
+          };
+        }
+      }
+      if (currentToken) state.sessionToken = currentToken;
+      if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
+      if (Array.isArray(d.products) && d.products.length) {
+        state.products = d.products.map((p) => ({
+          ...p,
+          stock: Number.isFinite(Number(p.stock)) ? Math.max(0, Math.floor(Number(p.stock))) : 20
+        }));
+      }
+      if (Array.isArray(d.promotions)) state.promotions = d.promotions;
+      if (Array.isArray(d.reviews)) state.reviews = d.reviews;
+      if (Array.isArray(d.orders) && (state.isAdmin || state.isSuperUser)) {
+        state.orders = d.orders;
+      }
     }
 
-    function renderCategories() {
-      const cats = ["All", ...state.categories.map((c) => c.name)];
-      document.getElementById("category-pills").innerHTML = cats.map((c) => `
-        <button onclick="selectCategory('${escapeHTML(c)}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold ${state.selectedCategory === c ? "bg-brand-900 text-white" : "bg-white text-stone-700 border border-stone-200"}">${escapeHTML(c)}</button>
-      `).join("");
+    async function loadSharedStoreFromRepo(notify = false) {
+      try {
+        const res = await fetch(`${SHARED_STORE_PATH}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return false;
+        const data = await res.json();
+        applySharedStoreSnapshot(data);
+        renderAll();
+        if (notify) showToast("Synced latest store data from repo.");
+        return true;
+      } catch (_) {
+        if (notify) showToast("Could not load ./data/store.json yet.");
+        return false;
+      }
     }
 
-    function selectCategory(cat) {
-      state.selectedCategory = cat;
-      renderCategories();
+    window.pullStoreFromRepo = async function (notify = true) {
+      const gh = state.settings?.githubSync || {};
+      const token = getActiveGitHubToken();
+      if (token && gh.owner && gh.repo) {
+        try {
+          const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/data/store.json?ref=${encodeURIComponent(gh.branch || "main")}`;
+          const res = await fetch(apiUrl, {
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+          });
+          if (res.ok) {
+            const file = await res.json();
+            const cleanB64 = String(file.content || "").replace(/\s+/g, "");
+            const bytes = Uint8Array.from(atob(cleanB64), (c) => c.charCodeAt(0));
+            const parsed = JSON.parse(new TextDecoder().decode(bytes));
+            applySharedStoreSnapshot(parsed);
+            renderAll();
+            if (notify) showToast("Pulled latest data/store.json from GitHub.");
+            return true;
+          }
+        } catch (_) {}
+      }
+      return loadSharedStoreFromRepo(notify);
+    };
+
+    window.publishStoreToRepo = async function () {
+      const gh = state.settings?.githubSync || {};
+      const token = getActiveGitHubToken();
+      if (!gh.owner || !gh.repo || !token) {
+        return showToast("Add GitHub Owner, Repo, and Token in Settings & Social first.");
+      }
+
+      const payload = {
+        updatedAt: new Date().toISOString(),
+        settings: {
+          ...state.settings,
+          githubSync: {
+            enabled: Boolean(gh.enabled),
+            owner: gh.owner,
+            repo: gh.repo,
+            branch: gh.branch || "main",
+            sessionOnlyToken: Boolean(gh.sessionOnlyToken),
+            autoPublishJson: Boolean(gh.autoPublishJson)
+          }
+        },
+        categories: state.categories,
+        products: state.products,
+        promotions: state.promotions,
+        reviews: state.reviews.filter((r) => r.status === "approved")
+      };
+
+      const utf8Bytes = new TextEncoder().encode(JSON.stringify(payload, null, 2));
+      let binary = "";
+      utf8Bytes.forEach((b) => { binary += String.fromCharCode(b); });
+      const base64Content = btoa(binary);
+
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/data/store.json`;
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+
+      let sha = "";
+      try {
+        const check = await fetch(`${apiUrl}?ref=${encodeURIComponent(gh.branch || "main")}`, { headers });
+        if (check.ok) {
+          const existing = await check.json();
+          sha = existing.sha || "";
+        }
+      } catch (_) {}
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            message: "Update data/store.json via AR Products Admin",
+            content: base64Content,
+            branch: gh.branch || "main",
+            ...(sha ? { sha } : {})
+          })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || `HTTP ${res.status}`);
+        }
+        showToast("Published data/store.json to GitHub! All devices will get it.");
+      } catch (err) {
+        showToast(`Publish failed: ${err.message}`);
+      }
+    };
+
+    async function initCloudStore() {
+      try {
+        if (typeof __firebase_config === "undefined") return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        cloudAppId = typeof __app_id !== "undefined" ? __app_id : "arproducts-store";
+        const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+        const { getAuth, signInAnonymously, signInWithCustomToken } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+        const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        cloudDb = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        cloudUser = auth.currentUser;
+        if (!cloudUser) return;
+
+        const storeRef = doc(cloudDb, "artifacts", cloudAppId, "public", "data", "store_snapshot");
+        const snap = await getDoc(storeRef);
+        if (snap.exists()) {
+          applySharedStoreSnapshot(snap.data());
+          renderAll();
+        } else {
+          await syncCloudStore();
+        }
+      } catch (_) {}
+    }
+
+    async function syncCloudStore() {
+      try {
+        if (!cloudDb || !cloudUser) return;
+        const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+        const storeRef = doc(cloudDb, "artifacts", cloudAppId, "public", "data", "store_snapshot");
+        await setDoc(storeRef, {
+          settings: state.settings,
+          categories: state.categories,
+          products: state.products,
+          promotions: state.promotions,
+          reviews: state.reviews,
+          orders: state.orders,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (_) {}
+    }
+
+    async function sendOrderToGoogleSheet(order) {
+      const url = String(state.settings?.sheetWebhookUrl || "").trim();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(order)
+        });
+      } catch (_) {}
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatPKR(amount) {
+      return "Rs. " + Number(amount || 0).toLocaleString("en-PK");
+    }
+
+    function getDiscountPercent(originalPrice, price) {
+      const orig = Number(originalPrice) || 0;
+      const curr = Number(price) || 0;
+      if (orig <= curr || orig <= 0) return 0;
+      return Math.round(((orig - curr) / orig) * 100);
+    }
+
+    function showToast(message) {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const el = document.createElement("div");
+      el.className = "px-4 py-2.5 rounded-xl bg-brand-950 text-white text-xs font-semibold shadow-lg border border-white/15 animate-fade-in";
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3000);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+
+        if (parsed.settings && typeof parsed.settings === "object") {
+          const nextGh = parsed.settings.githubSync || {};
+          const sessionOnly = nextGh.sessionOnlyToken !== false;
+          state.settings = {
+            ...DEFAULT_SETTINGS,
+            ...parsed.settings,
+            githubSync: {
+              ...DEFAULT_SETTINGS.githubSync,
+              ...nextGh,
+              sessionOnlyToken: sessionOnly,
+              token: sessionOnly ? "" : (nextGh.token || "")
+            },
+            emailOtp: { ...DEFAULT_SETTINGS.emailOtp, ...(parsed.settings.emailOtp || {}) },
+            social: { ...DEFAULT_SETTINGS.social, ...(parsed.settings.social || {}) }
+          };
+        }
+        if (Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
+        if (Array.isArray(parsed.products) && parsed.products.length) {
+          state.products = parsed.products.map((p) => ({
+            ...p,
+            stock: Number.isFinite(Number(p.stock)) ? Math.max(0, Math.floor(Number(p.stock))) : 20
+          }));
+        }
+        const spicesCat = state.categories.find((c) => c.id === "cat-spices");
+        if (spicesCat) {
+          const oldAliases = new Set(["species", "spices", "spice", "species / herbs", "spices / herbs"]);
+          state.products.forEach((p) => {
+            const k = String(p.category || "").trim().toLowerCase().replace(/\s+/g, " ");
+            if (oldAliases.has(k)) p.category = spicesCat.name;
+          });
+        }
+        if (Array.isArray(parsed.promotions)) state.promotions = parsed.promotions;
+        if (Array.isArray(parsed.reviews)) state.reviews = parsed.reviews;
+        if (Array.isArray(parsed.users)) state.users = parsed.users;
+        if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
+        if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
+        if (parsed.currentUser) state.currentUser = parsed.currentUser;
+
+        if (parsed.buildVersion !== BUILD_VERSION) {
+          state.isAdmin = false;
+          state.isSuperUser = false;
+        } else {
+          state.isAdmin = Boolean(parsed.isAdmin);
+          state.isSuperUser = Boolean(parsed.isSuperUser);
+        }
+      } catch (_) {}
+    }
+
+    function saveState() {
+      try {
+        const gh = state.settings?.githubSync || {};
+        const persistSettings = {
+          ...state.settings,
+          githubSync: {
+            ...gh,
+            token: gh.sessionOnlyToken ? "" : (gh.token || "")
+          }
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          buildVersion: BUILD_VERSION,
+          settings: persistSettings,
+          categories: state.categories,
+          products: state.products,
+          promotions: state.promotions,
+          reviews: state.reviews,
+          users: state.users,
+          orders: state.orders,
+          cart: state.cart,
+          currentUser: state.currentUser,
+          isAdmin: state.isAdmin,
+          isSuperUser: state.isSuperUser
+        }));
+      } catch (_) {}
+      syncCloudStore();
+    }
+
+    function openConfirmModal(message, onConfirm) {
+      state.pendingDeleteCallback = onConfirm;
+      const msgEl = document.getElementById("confirm-modal-message");
+      const btn = document.getElementById("confirm-modal-yes-btn");
+      const modal = document.getElementById("confirm-modal");
+      if (msgEl) msgEl.textContent = message || "Are you sure you want to delete this item?";
+      if (btn) {
+        btn.onclick = () => {
+          const cb = state.pendingDeleteCallback;
+          closeConfirmModal();
+          if (typeof cb === "function") cb();
+        };
+      }
+      if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+      lucide.createIcons();
+    }
+
+    window.closeConfirmModal = function () {
+      state.pendingDeleteCallback = null;
+      const modal = document.getElementById("confirm-modal");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    };
+
+    function calculateCartTotals() {
+      const subtotal = state.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0);
+      const totalUnits = state.cart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
+
+      const qtyByProduct = {};
+      const subtotalByProduct = {};
+      state.cart.forEach((item) => {
+        const qty = Number(item.qty) || 1;
+        qtyByProduct[item.productId] = (qtyByProduct[item.productId] || 0) + qty;
+        subtotalByProduct[item.productId] = (subtotalByProduct[item.productId] || 0) + (Number(item.price) || 0) * qty;
+      });
+
+      let bulkDiscount = 0;
+      state.products.forEach((prod) => {
+        const minUnits = Number(prod.bulkMinUnits) || 0;
+        const amt = Number(prod.bulkDiscountAmount) || 0;
+        const prodQty = qtyByProduct[prod.id] || 0;
+        if (minUnits > 0 && amt > 0 && prodQty >= minUnits) {
+          const tiers = Math.floor(prodQty / minUnits);
+          bulkDiscount += Math.min(subtotalByProduct[prod.id] || 0, tiers * amt);
+        }
+      });
+      bulkDiscount = Math.min(subtotal, bulkDiscount);
+
+      const freeGifts = [];
+      (state.promotions || []).forEach((promo) => {
+        const buyItem = state.cart.find((i) => i.productId === promo.buyProductId);
+        const freeProd = state.products.find((p) => p.id === promo.freeProductId);
+        if (buyItem && freeProd && buyItem.qty >= (Number(promo.buyQty) || 1)) {
+          const times = Math.floor(buyItem.qty / (Number(promo.buyQty) || 1));
+          freeGifts.push({ productName: freeProd.name, qty: times * (Number(promo.freeQty) || 1) });
+        }
+      });
+
+      const afterDiscount = Math.max(0, subtotal - bulkDiscount);
+      const threshold = Number(state.settings.freeDeliveryThreshold) || 0;
+      const baseDelivery = Number(state.settings.deliveryCharges) || 0;
+      const isFreeDelivery = threshold > 0 && afterDiscount >= threshold;
+      const delivery = state.cart.length === 0 || isFreeDelivery ? 0 : baseDelivery;
+
+      return { subtotal, totalUnits, bulkDiscount, freeGifts, delivery, isFreeDelivery, grandTotal: afterDiscount + delivery };
+    }
+
+    window.toggleShopDropdown = function (e) {
+      e.stopPropagation();
+      const menu = document.getElementById("shop-dropdown-menu");
+      if (!menu) return;
+      const isOpen = menu.classList.contains("visible");
+      menu.classList.toggle("visible", !isOpen);
+      menu.classList.toggle("invisible", isOpen);
+      menu.classList.toggle("opacity-0", isOpen);
+      menu.classList.toggle("opacity-100", !isOpen);
+      menu.classList.toggle("translate-y-2", isOpen);
+      menu.classList.toggle("translate-y-0", !isOpen);
+    };
+
+    document.addEventListener("click", () => {
+      const menu = document.getElementById("shop-dropdown-menu");
+      if (menu && menu.classList.contains("visible")) {
+        menu.classList.remove("visible", "opacity-100", "translate-y-0");
+        menu.classList.add("invisible", "opacity-0", "translate-y-2");
+      }
+    });
+
+    window.selectCategory = function (catName, scrollToCatalog) {
+      state.activeCategory = catName;
+      renderCategoriesUI();
       renderProducts();
+      const menu = document.getElementById("shop-dropdown-menu");
+      if (menu) {
+        menu.classList.remove("visible", "opacity-100", "translate-y-0");
+        menu.classList.add("invisible", "opacity-0", "translate-y-2");
+      }
+      if (scrollToCatalog) {
+        document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
+      }
+    };
+
+    window.handleSearch = function (val) {
+      state.searchQuery = String(val || "").trim().toLowerCase();
+      renderProducts();
+    };
+
+    function updateCartBadge() {
+      const el = document.getElementById("cart-badge");
+      if (!el) return;
+      const count = state.cart.reduce((s, i) => s + (Number(i.qty) || 1), 0);
+      el.textContent = count;
+    }
+
+    function updateAdminBadges() {
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt("admin-categories-count", state.categories.length);
+      setTxt("admin-orders-count", state.orders.length);
+      setTxt("admin-pending-reviews-count", state.reviews.filter((r) => r.status === "pending").length);
+      const visibleUsers = state.isSuperUser ? state.users : state.users.filter((u) => u.email !== state.settings.superUserEmail);
+      setTxt("admin-users-count", visibleUsers.length);
+    }
+
+    function renderHeaderAndFooter() {
+      const s = state.settings;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt("header-brand-name", s.brandName);
+      setTxt("footer-brand-name", s.brandName);
+      setTxt("footer-copy-brand", s.brandName);
+      setTxt("footer-whatsapp", "+" + s.whatsapp);
+      const floatWa = document.getElementById("floating-whatsapp-btn");
+      if (floatWa) {
+        const cleanWa = String(s.whatsapp || "923001234567").replace(/\D/g, "");
+        floatWa.href = `https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum ${s.brandName}, I have a question about your products.`)}`;
+      }
+      setTxt("footer-email", s.email);
+      setTxt("footer-address", s.address);
+      setTxt("footer-year", "2026-27");
+      setTxt("hero-subtitle", s.heroSubtitle);
+      setTxt("hero-categories-count", state.categories.length + "+");
+      setTxt("about-eyebrow", s.aboutEyebrow);
+      setTxt("about-heading", s.aboutHeading);
+
+      const logoContainer = document.getElementById("header-logo-container");
+      if (logoContainer) {
+        const logoSrc = String(s.logoUrl || "").trim();
+        logoContainer.innerHTML = logoSrc
+          ? `<img src="${escapeHTML(logoSrc)}" alt="${escapeHTML(s.brandName)}" class="w-full h-full object-contain p-0.5 bg-white" onerror="this.onerror=null; this.replaceWith(Object.assign(document.createElement('span'), {className:'text-xs font-bold text-accent-400', textContent:'AR'}));" />`
+          : `<i data-lucide="sprout" class="w-6 h-6"></i>`;
+      }
+
+      const aboutGrid = document.getElementById("about-cards-grid");
+      if (aboutGrid && Array.isArray(s.aboutCards)) {
+        const icons = ["leaf", "award", "truck"];
+        aboutGrid.innerHTML = s.aboutCards.map((c, i) => `
+          <div class="p-6 rounded-2xl bg-cream border border-stone-200/80">
+            <div class="w-12 h-12 rounded-xl bg-brand-900 text-accent-400 flex items-center justify-center mb-4">
+              <i data-lucide="${icons[i % icons.length]}" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-display text-xl font-bold text-stone-900 mb-2">${escapeHTML(c.title)}</h3>
+            <p class="text-sm text-stone-600 leading-relaxed">${escapeHTML(c.description)}</p>
+          </div>
+        `).join("");
+      }
+
+      const accLabel = document.getElementById("header-account-label");
+      const logoutBtn = document.getElementById("header-admin-logout-btn");
+      if (state.isSuperUser) {
+        if (accLabel) accLabel.textContent = "SuperUser Panel";
+        logoutBtn?.classList.remove("hidden"); logoutBtn?.classList.add("inline-flex");
+      } else if (state.isAdmin) {
+        if (accLabel) accLabel.textContent = "Admin Panel";
+        logoutBtn?.classList.remove("hidden"); logoutBtn?.classList.add("inline-flex");
+      } else if (state.currentUser) {
+        if (accLabel) accLabel.textContent = (state.currentUser.name || "Account").split(" ")[0];
+        logoutBtn?.classList.add("hidden"); logoutBtn?.classList.remove("inline-flex");
+      } else {
+        if (accLabel) accLabel.textContent = "Login / Account";
+        logoutBtn?.classList.add("hidden"); logoutBtn?.classList.remove("inline-flex");
+      }
+
+      const socialEl = document.getElementById("footer-social-icons");
+      if (socialEl && s.social) {
+        const defs = [
+          { key: "facebook", label: "Facebook", svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H8v3.2h2.8V22h2.7z"/></svg>` },
+          { key: "instagram", label: "Instagram", svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8A3.6 3.6 0 0 0 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6A3.6 3.6 0 0 0 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>` },
+          { key: "tiktok", label: "TikTok", svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.29 0 .58.04.86.13V9.4a6.33 6.33 0 0 0-.86-.06A6.34 6.34 0 0 0 3 15.68a6.34 6.34 0 0 0 10.86 4.48 6.3 6.3 0 0 0 1.86-4.48V8.8a8.26 8.26 0 0 0 4.84 1.56V6.94a4.85 4.85 0 0 1-.97-.25z"/></svg>` }
+        ];
+        socialEl.innerHTML = defs.filter((d) => s.social[d.key]?.enabled).map((d) => `
+          <a href="${escapeHTML(s.social[d.key]?.url || "#")}" target="_blank" rel="noopener noreferrer" aria-label="${d.label}" title="${d.label}" class="w-9 h-9 rounded-full bg-white/10 hover:bg-accent-600 text-white flex items-center justify-center transition-colors">
+            ${d.svg}
+          </a>
+        `).join("");
+      }
+    }
+
+    function renderCategoriesUI() {
+      const counts = {};
+      const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
+      const knownCats = new Set(state.categories.map((c) => norm(c.name)));
+      let unmatchedCount = 0;
+
+      state.products.forEach((p) => {
+        const key = norm(p.category);
+        counts[key] = (counts[key] || 0) + 1;
+        if (!knownCats.has(key)) unmatchedCount += 1;
+      });
+
+      const tabs = document.getElementById("category-tabs");
+      if (tabs) {
+        const allBtn = `<button type="button" onclick="selectCategory('All', false)" class="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${state.activeCategory === "All" ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-700 border-stone-200 hover:border-brand-700"}">All (${state.products.length})</button>`;
+        const catBtns = state.categories.map((c) => `
+          <button type="button" onclick="selectCategory('${escapeHTML(c.name)}', false)" class="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${norm(state.activeCategory) === norm(c.name) ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-700 border-stone-200 hover:border-brand-700"}">${escapeHTML(c.icon || "🌿")} ${escapeHTML(c.name)} (${counts[norm(c.name)] || 0})</button>
+        `).join("");
+        const otherBtn = unmatchedCount > 0
+          ? `<button type="button" onclick="selectCategory('__OTHER__', false)" class="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${state.activeCategory === "__OTHER__" ? "bg-amber-700 text-white border-amber-700" : "bg-amber-50 text-amber-900 border-amber-200"}">Other / Mismatch (${unmatchedCount})</button>`
+          : "";
+        tabs.innerHTML = allBtn + catBtns + otherBtn;
+      }
+
+      const heroCards = document.getElementById("hero-category-cards");
+      if (heroCards) {
+        heroCards.innerHTML = state.categories.slice(0, 4).map((c) => `
+          <button type="button" onclick="selectCategory('${escapeHTML(c.name)}', true)" class="text-left p-4 sm:p-5 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/20 backdrop-blur-md transition-all flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <span class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl overflow-hidden">${c.image ? `<img src="${escapeHTML(c.image)}" alt="" class="w-full h-full object-cover"/>` : escapeHTML(c.icon || "🌿")}</span>
+              <span class="w-6 h-6 rounded-full bg-accent-600 text-white text-xs font-bold flex items-center justify-center">${counts[norm(c.name)] || 0}</span>
+            </div>
+            <div>
+              <h3 class="font-display text-lg font-bold text-white leading-snug">${escapeHTML(c.name)}</h3>
+              <p class="text-xs text-stone-200/85 line-clamp-2 mt-0.5">${escapeHTML(c.subtitle || "")}</p>
+            </div>
+          </button>
+        `).join("");
+      }
+
+      const dropdownItems = document.getElementById("shop-dropdown-items");
+      if (dropdownItems) {
+        const allItem = `<button type="button" onclick="selectCategory('All', true)" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-stone-700 hover:bg-brand-50 flex items-center justify-between"><span>All Products</span><span class="text-stone-400">${state.products.length}</span></button>`;
+        const catItems = state.categories.map((c) => `
+          <button type="button" onclick="selectCategory('${escapeHTML(c.name)}', true)" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-stone-700 hover:bg-brand-50 flex items-center justify-between"><span>${escapeHTML(c.icon || "🌿")} ${escapeHTML(c.name)}</span><span class="text-stone-400">${counts[norm(c.name)] || 0}</span></button>
+        `).join("");
+        dropdownItems.innerHTML = allItem + catItems;
+      }
     }
 
     function renderProducts() {
-      const q = (document.getElementById("search-input")?.value || "").toLowerCase().trim();
-      const list = state.products.filter((p) => {
-        const matchCat = state.selectedCategory === "All" || p.category === state.selectedCategory;
-        const matchQ = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-        return matchCat && matchQ;
+      const grid = document.getElementById("products-grid");
+      if (!grid) return;
+      const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
+      const knownCats = new Set(state.categories.map((c) => norm(c.name)));
+      const filtered = state.products.filter((p) => {
+        const catMatch = state.activeCategory === "All"
+          ? true
+          : state.activeCategory === "__OTHER__"
+            ? !knownCats.has(norm(p.category))
+            : norm(p.category) === norm(state.activeCategory);
+        const q = state.searchQuery;
+        const searchMatch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q);
+        return catMatch && searchMatch;
       });
-      document.getElementById("products-grid").innerHTML = list.map((p) => {
-        const v = p.variations?.[0] || { label: "Standard", price: 0 };
-        const out = (Number(p.stock) || 0) <= 0;
-        return `
-          <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden flex flex-col">
-            <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-full h-44 object-cover bg-stone-100" onerror="this.onerror=null;this.src='${FALLBACK_SVG}';" />
-            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
-              <div>
-                <p class="text-[11px] uppercase tracking-wider text-emerald-700 font-semibold">${escapeHTML(p.category)}</p>
-                <h3 class="font-display font-bold text-base text-stone-900">${escapeHTML(p.name)}</h3>
-                <p class="text-xs text-stone-500 mt-1">${escapeHTML(p.description || "")}</p>
-              </div>
-              <div class="flex items-center justify-between pt-2 border-t border-stone-100">
-                <div>
-                  <span class="font-bold text-brand-900">${formatPKR(v.price)}</span>
-                  <span class="text-[11px] text-stone-400"> · ${out ? "Out of Stock" : "Stock: " + p.stock}</span>
-                </div>
-                <button ${out ? "disabled" : ""} onclick="addToCart('${p.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${out ? "bg-stone-200 text-stone-400" : "bg-brand-900 hover:bg-brand-800 text-white"}">Add</button>
-              </div>
-            </div>
-          </div>`;
-      }).join("") || `<p class="text-sm text-stone-500 col-span-full">No products found.</p>`;
-    }
 
-    function addToCart(productId) {
-      const p = state.products.find((x) => x.id === productId);
-      if (!p || (Number(p.stock) || 0) <= 0) return;
-      const existing = state.cart.find((i) => i.productId === productId);
-      if (existing) existing.qty += 1;
-      else state.cart.push({ productId, name: p.name, price: p.variations?.[0]?.price || 0, qty: 1 });
-      renderHeader();
-      showToast("Added to cart.");
-    }
-
-    function openCartModal() {
-      const el = document.getElementById("cart-items");
-      el.innerHTML = state.cart.length
-        ? state.cart.map((i) => `<div class="flex justify-between"><span>${escapeHTML(i.name)} × ${i.qty}</span><span>${formatPKR(i.price * i.qty)}</span></div>`).join("")
-        : `<p class="text-stone-500">Cart is empty.</p>`;
-      const m = document.getElementById("cart-modal");
-      m.classList.remove("hidden");
-      m.classList.add("flex");
-    }
-
-    function closeCartModal() {
-      const m = document.getElementById("cart-modal");
-      m.classList.add("hidden");
-      m.classList.remove("flex");
-    }
-
-    function submitOrder(e) {
-      e.preventDefault();
-      if (!state.cart.length) return showToast("Cart is empty.");
-      const fd = new FormData(e.target);
-      const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0) + (Number(state.settings.deliveryCharges) || 0);
-      const order = {
-        id: "ORD-" + Date.now(),
-        date: new Date().toISOString().slice(0, 10),
-        status: "Pending",
-        customer: Object.fromEntries(fd.entries()),
-        items: JSON.parse(JSON.stringify(state.cart)),
-        total
-      };
-      for (const item of state.cart) {
-        const p = state.products.find((x) => x.id === item.productId);
-        if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - item.qty);
-      }
-      state.orders.unshift(order);
-      state.cart = [];
-      saveState();
-      syncStoreToSheet("place_order", { order });
-      closeCartModal();
-      renderAll();
-      showToast("Order placed & synced.");
-    }
-
-    function openAdminModal() {
-      const m = document.getElementById("admin-modal");
-      m.classList.remove("hidden");
-      m.classList.add("flex");
-      renderAdminContent();
-    }
-
-    function closeAdminModal() {
-      const m = document.getElementById("admin-modal");
-      m.classList.add("hidden");
-      m.classList.remove("flex");
-    }
-
-    function switchAdminTab(tab) {
-      state.adminTab = tab;
-      ["products", "orders", "settings"].forEach((t) => {
-        const btn = document.getElementById("tab-" + t);
-        if (btn) btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold ${t === tab ? "bg-brand-900 text-white" : "bg-white text-stone-700"}`;
-      });
-      renderAdminContent();
-    }
-
-    function editAdminProduct(id) {
-      const p = state.products.find((x) => x.id === id);
-      if (!p) return;
-      state.editingProductId = p.id;
-      renderAdminContent();
-    }
-
-    function resetAdminProductForm() {
-      state.editingProductId = null;
-      renderAdminContent();
-    }
-
-    function saveAdminProduct(e) {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const name = String(fd.get("name") || "").trim();
-      const category = String(fd.get("category") || state.categories[0]?.name || "Herbal Oil");
-      const image = String(fd.get("image") || "./assets/oil-1.jpg").trim();
-      const stock = Math.max(0, Number(fd.get("stock")) || 0);
-      const description = String(fd.get("description") || "").trim();
-      const price = Math.max(0, Number(fd.get("price")) || 0);
-      const label = String(fd.get("varLabel") || "Standard").trim();
-      const variations = [{ label, price }];
-
-      if (state.editingProductId) {
-        const idx = state.products.findIndex((p) => p.id === state.editingProductId);
-        if (idx !== -1) state.products[idx] = { ...state.products[idx], name, category, image, stock, description, variations };
-      } else {
-        state.products.unshift({ id: "p-" + Date.now(), name, category, image, stock, description, variations });
-      }
-      saveState();
-      syncStoreToSheet("save_store");
-      resetAdminProductForm();
-      renderAll();
-      showToast("Product saved.");
-    }
-
-    function deleteAdminProduct(id) {
-      state.products = state.products.filter((p) => p.id !== id);
-      if (state.editingProductId === id) resetAdminProductForm();
-      saveState();
-      syncStoreToSheet("save_store");
-      renderAll();
-      showToast("Product deleted.");
-    }
-
-    function saveAdminSettings(e) {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      state.settings = {
-        ...state.settings,
-        brandName: String(fd.get("brandName") || "AR Products").trim(),
-        logoUrl: String(fd.get("logoUrl") || "./assets/logo.png").trim(),
-        heroSubtitle: String(fd.get("heroSubtitle") || "").trim(),
-        deliveryCharges: Math.max(0, Number(fd.get("deliveryCharges")) || 0),
-        sheetWebhookUrl: String(fd.get("sheetWebhookUrl") || "").trim()
-      };
-      saveState();
-      syncStoreToSheet("save_settings");
-      renderHeader();
-      showToast("Settings saved.");
-    }
-
-    function renderAdminContent() {
-      const el = document.getElementById("admin-content");
-      if (state.adminTab === "orders") {
-        el.innerHTML = state.orders.length
-          ? `<div class="space-y-2">${state.orders.map((o) => `
-              <div class="bg-white p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-sm">
-                <div>
-                  <p class="font-bold">${escapeHTML(o.id)} · <span class="text-emerald-700">${escapeHTML(o.status || "Pending")}</span></p>
-                  <p class="text-xs text-stone-500">${escapeHTML(o.customer?.fullName || "")} · ${escapeHTML(o.customer?.phone || "")} · ${escapeHTML(o.customer?.city || "")}</p>
-                </div>
-                <div class="font-bold text-brand-900">${formatPKR(o.total)}</div>
-              </div>`).join("")}</div>`
-          : `<p class="text-sm text-stone-500 bg-white p-4 rounded-xl border">No orders yet.</p>`;
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-sm">No products match your filter.</div>`;
         return;
       }
+
+      grid.innerHTML = filtered.map((p) => {
+        const v = p.variations?.[0] || { label: "Standard", price: 0 };
+        const pct = getDiscountPercent(v.originalPrice, v.price);
+        const stock = Math.max(0, Number(p.stock) || 0);
+        const isOut = stock <= 0;
+        return `
+          <article onclick="openProductModal('${p.id}')" class="group bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs hover:shadow-xl transition-all cursor-pointer flex flex-col">
+            <div class="relative aspect-[3/4] bg-stone-100 overflow-hidden">
+              <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isOut ? "opacity-60 grayscale" : ""}" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
+              ${isOut
+                ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-stone-900 text-white text-[11px] font-bold shadow">Out of Stock</span>`
+                : (pct > 0 ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold shadow">${pct}% OFF</span>` : "")}
+              <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-xs">${escapeHTML(p.category)}</span>
+              <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-full ${isOut ? "bg-red-600 text-white" : "bg-white/90 text-stone-800"} text-[10px] font-bold">${isOut ? "Out of Stock" : `${stock} in stock`}</span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h3 class="font-display text-lg font-bold text-stone-900 group-hover:text-brand-900 transition-colors line-clamp-1">${escapeHTML(p.name)}</h3>
+                <p class="text-xs text-stone-500 line-clamp-2 mt-1">${escapeHTML(p.description || "")}</p>
+              </div>
+              <div class="flex items-end justify-between pt-2 border-t border-stone-100">
+                <div>
+                  ${pct > 0 ? `<p class="text-[11px] text-stone-400 line-through">${formatPKR(v.originalPrice)} <span class="text-red-600 no-underline font-semibold">- ${pct}% OFF</span></p>` : ""}
+                  <p class="text-base font-bold text-brand-900">${formatPKR(v.price)} <span class="text-[11px] font-normal text-stone-500">/ ${escapeHTML(v.label)}</span></p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="event.stopPropagation(); openShareModal('${p.id}')" title="Share product" aria-label="Share product" class="p-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-brand-50 text-stone-700 hover:text-brand-900 transition-colors">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" ${isOut ? "disabled" : `onclick="event.stopPropagation(); quickAddProduct('${p.id}')"`} class="px-3 py-1.5 rounded-xl text-xs font-semibold ${isOut ? "bg-stone-200 text-stone-500 cursor-not-allowed" : "bg-brand-900 hover:bg-brand-800 text-white"}">${isOut ? "Out of Stock" : "Add"}</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    function getProductShareData(prod) {
+      const v = prod.variations?.[0] || { label: "Standard", price: 0 };
+      const baseUrl = window.location.href.split("#")[0];
+      const shareUrl = `${baseUrl}#catalog?product=${encodeURIComponent(prod.id)}`;
+      const shareText = `${prod.name} (${v.label}) — ${formatPKR(v.price)}\n${prod.description || ""}\n\nImage: ${prod.image}\nOrder now: ${shareUrl}`;
+      return { shareUrl, shareText, v };
+    }
+
+    window.openShareModal = function (productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      const modal = document.getElementById("share-modal");
+      const wrap = document.getElementById("share-modal-content");
+      if (!prod || !modal || !wrap) return;
+      const { shareUrl, shareText, v } = getProductShareData(prod);
+      const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+      const fbHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(shareText)}`;
+
+      wrap.innerHTML = `
+        <div class="px-5 py-4 bg-brand-900 text-white flex items-center justify-between">
+          <h3 class="font-display text-lg font-bold">Share Product</h3>
+          <button type="button" onclick="closeShareModal()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="flex gap-3 p-3 rounded-2xl bg-cream border border-stone-200">
+            <img src="${escapeHTML(prod.image)}" alt="${escapeHTML(prod.name)}" class="w-16 aspect-[3/4] rounded-xl object-cover bg-stone-100 shrink-0" />
+            <div class="min-w-0">
+              <p class="font-display font-bold text-sm text-stone-900 line-clamp-2">${escapeHTML(prod.name)}</p>
+              <p class="text-xs font-semibold text-brand-900 mt-0.5">${formatPKR(v.price)} / ${escapeHTML(v.label)}</p>
+              <p class="text-[11px] text-stone-500 line-clamp-2 mt-1">${escapeHTML(prod.description || "")}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs font-semibold">
+            <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors">WhatsApp</a>
+            <a href="${fbHref}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors">Facebook</a>
+            <button type="button" onclick="shareToApp('Instagram', '${prod.id}')" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 to-amber-500 text-white hover:opacity-95 transition-opacity">Instagram</button>
+            <button type="button" onclick="shareToApp('TikTok', '${prod.id}')" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white transition-colors">TikTok</button>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="copyProductShareLink('${prod.id}')" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold transition-colors">Copy Details &amp; Link</button>
+            <button type="button" onclick="nativeShareProduct('${prod.id}')" class="px-4 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold transition-colors">More</button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      lucide.createIcons();
+    };
+
+    window.closeShareModal = function () {
+      const modal = document.getElementById("share-modal");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    };
+
+    function copyTextFallback(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+    }
+
+    window.copyProductShareLink = function (productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      const { shareText } = getProductShareData(prod);
+      copyTextFallback(shareText);
+      showToast("Product details & link copied!");
+    };
+
+    window.shareToApp = function (appName, productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      const { shareText } = getProductShareData(prod);
+      copyTextFallback(shareText);
+      const targetUrl = appName === "Instagram" ? "https://www.instagram.com/" : "https://www.tiktok.com/";
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
+      showToast(`Details copied! Paste in ${appName}.`);
+    };
+
+    window.nativeShareProduct = async function (productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      const { shareUrl, shareText, v } = getProductShareData(prod);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${prod.name} (${v.label})`, text: shareText, url: shareUrl });
+          showToast("Shared successfully!");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      copyTextFallback(shareText);
+      showToast("Product details & link copied!");
+    };
+
+    window.openProductModal = function (productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      state.modalProductId = productId;
+      state.modalVariationIdx = 0;
+      state.modalQty = 1;
+      renderProductModal();
+      const modal = document.getElementById("product-modal");
+      if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+    };
+
+    window.closeProductModal = function () {
+      const modal = document.getElementById("product-modal");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    };
+
+    window.selectModalVariation = function (idx) {
+      state.modalVariationIdx = idx;
+      renderProductModal();
+    };
+
+    window.changeModalQty = function (delta) {
+      const prod = state.products.find((p) => p.id === state.modalProductId);
+      const maxStock = Math.max(0, Number(prod?.stock) || 0);
+      if (maxStock <= 0) { state.modalQty = 0; renderProductModal(); return; }
+      state.modalQty = Math.max(1, Math.min(maxStock, (state.modalQty || 1) + delta));
+      renderProductModal();
+    };
+
+    function renderProductModal() {
+      const prod = state.products.find((p) => p.id === state.modalProductId);
+      const wrap = document.getElementById("product-modal-content");
+      if (!prod || !wrap) return;
+      const vars = prod.variations?.length ? prod.variations : [{ label: "Standard", price: 0 }];
+      const v = vars[state.modalVariationIdx] || vars[0];
+      const pct = getDiscountPercent(v.originalPrice, v.price);
+      const stock = Math.max(0, Number(prod.stock) || 0);
+      const isOut = stock <= 0;
+      if (!isOut && state.modalQty > stock) state.modalQty = stock;
+
+      wrap.innerHTML = `
+        <div class="relative aspect-[3/4] md:aspect-auto bg-stone-100">
+          <img src="${escapeHTML(prod.image)}" alt="${escapeHTML(prod.name)}" class="w-full h-full object-cover ${isOut ? "opacity-60 grayscale" : ""}" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
+          ${isOut
+            ? `<span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-stone-900 text-white text-xs font-bold shadow">Out of Stock</span>`
+            : (pct > 0 ? `<span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-bold shadow">${pct}% OFF</span>` : "")}
+        </div>
+        <div class="p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div class="space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-900 text-xs font-semibold">${escapeHTML(prod.category)}</span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isOut ? "bg-red-100 text-red-700" : "bg-emerald-50 text-emerald-800"}">${isOut ? "Out of Stock" : `${stock} available`}</span>
+              </div>
+              <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <h3 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">${escapeHTML(prod.name)}</h3>
+            <p class="text-sm text-stone-600 leading-relaxed">${escapeHTML(prod.description || "")}</p>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">Select Size / Weight</p>
+              <div class="flex flex-wrap gap-2">
+                ${vars.map((item, i) => `
+                  <button type="button" onclick="selectModalVariation(${i})" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${i === state.modalVariationIdx ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-700 border-stone-300 hover:border-brand-700"}">${escapeHTML(item.label)} — ${formatPKR(item.price)}</button>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+          <div class="pt-4 border-t border-stone-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                ${pct > 0 ? `<p class="text-xs text-stone-400 line-through">${formatPKR(v.originalPrice)} <span class="text-red-600 no-underline font-semibold">- ${pct}% OFF</span></p>` : ""}
+                <p class="text-2xl font-bold text-brand-900">Now ${formatPKR(v.price)}</p>
+              </div>
+              <div class="inline-flex items-center border border-stone-300 rounded-xl bg-stone-50">
+                <button type="button" ${isOut ? "disabled" : "onclick=\"changeModalQty(-1)\""} class="px-3 py-2 font-bold text-stone-700 disabled:opacity-40">−</button>
+                <span class="px-3 py-2 text-sm font-bold text-stone-900">${isOut ? 0 : state.modalQty}</span>
+                <button type="button" ${isOut ? "disabled" : "onclick=\"changeModalQty(1)\""} class="px-3 py-2 font-bold text-stone-700 disabled:opacity-40">+</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" ${isOut ? "disabled" : "onclick=\"addModalProductToCart()\""} class="flex-1 py-3.5 rounded-xl font-semibold text-sm shadow-md transition-colors ${isOut ? "bg-stone-300 text-stone-600 cursor-not-allowed" : "bg-accent-600 hover:bg-accent-500 text-white"}">${isOut ? "Out of Stock" : "Add to Cart"}</button>
+              <button type="button" onclick="openShareModal('${prod.id}')" title="Share product" aria-label="Share product" class="px-4 py-3.5 rounded-xl border border-stone-300 bg-stone-50 hover:bg-brand-50 text-stone-700 hover:text-brand-900 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+                <span>Share</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    window.quickAddProduct = function (productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      const v = prod.variations?.[0] || { label: "Standard", price: 0 };
+      addToCartItem(prod, v, 1);
+    };
+
+    window.addModalProductToCart = function () {
+      const prod = state.products.find((p) => p.id === state.modalProductId);
+      if (!prod) return;
+      const v = prod.variations?.[state.modalVariationIdx] || { label: "Standard", price: 0 };
+      addToCartItem(prod, v, state.modalQty || 1);
+      closeProductModal();
+      openCart();
+    };
+
+    function addToCartItem(prod, variation, qty) {
+      const stock = Math.max(0, Number(prod.stock) || 0);
+      if (stock <= 0) return showToast(`${prod.name} is Out of Stock.`);
+      const currentInCart = state.cart.filter((i) => i.productId === prod.id).reduce((s, i) => s + (Number(i.qty) || 1), 0);
+      const remaining = Math.max(0, stock - currentInCart);
+      if (remaining <= 0) return showToast(`Only ${stock} unit(s) available in stock.`);
+      const addQty = Math.min(qty, remaining);
+      const existing = state.cart.find((i) => i.productId === prod.id && i.variationLabel === variation.label);
+      if (existing) existing.qty += addQty;
+      else state.cart.push({ productId: prod.id, name: prod.name, image: prod.image, variationLabel: variation.label, price: variation.price, qty: addQty });
+      saveState();
+      updateCartBadge();
+      showToast(`Added ${addQty} × ${prod.name} (${variation.label}) to cart.`);
+    }
+
+    window.openCart = function () {
+      state.cartView = "cart";
+      const drawer = document.getElementById("cart-drawer");
+      if (drawer) { drawer.classList.remove("hidden"); drawer.classList.add("flex"); }
+      renderCartDrawer();
+    };
+
+    window.closeCart = function () {
+      const drawer = document.getElementById("cart-drawer");
+      if (drawer) { drawer.classList.add("hidden"); drawer.classList.remove("flex"); }
+    };
+
+    window.updateCartQty = function (idx, delta) {
+      const item = state.cart[idx];
+      if (!item) return;
+      if (delta > 0) {
+        const prod = state.products.find((p) => p.id === item.productId);
+        const stock = Math.max(0, Number(prod?.stock) || 0);
+        const totalProdQty = state.cart.filter((i) => i.productId === item.productId).reduce((s, i) => s + (Number(i.qty) || 1), 0);
+        if (totalProdQty >= stock) return showToast(`Only ${stock} unit(s) left in stock.`);
+      }
+      item.qty += delta;
+      if (item.qty <= 0) state.cart.splice(idx, 1);
+      saveState();
+      updateCartBadge();
+      renderCartDrawer();
+    };
+
+    window.goToCheckout = function () {
+      if (state.cart.length === 0) return;
+      state.cartView = "checkout";
+      renderCartDrawer();
+    };
+
+    function renderCartDrawer() {
+      const title = document.getElementById("cart-drawer-title");
+      const body = document.getElementById("cart-drawer-body");
+      const footer = document.getElementById("cart-drawer-footer");
+      if (!body || !footer) return;
+
+      if (state.cartView === "confirmation" && state.lastOrder) {
+        const o = state.lastOrder;
+        if (title) title.textContent = "Order Confirmed";
+        body.innerHTML = `
+          <div class="p-5 rounded-2xl bg-brand-50 border border-brand-200 space-y-3 text-sm">
+            <p class="font-bold text-brand-900 text-base">Order ID: ${escapeHTML(o.id)}</p>
+            <p class="text-stone-700">Customer: <strong>${escapeHTML(o.customer.fullName)}</strong> (${escapeHTML(o.customer.phone)})</p>
+            <p class="text-stone-700">Address: ${escapeHTML(o.customer.address)}, ${escapeHTML(o.customer.area)}, ${escapeHTML(o.customer.city)}</p>
+            <p class="text-stone-700">Total Payable: <strong>${formatPKR(o.total)}</strong></p>
+          </div>`;
+        footer.innerHTML = `
+          <a href="https://wa.me/${encodeURIComponent(state.settings.whatsapp)}?text=${encodeURIComponent(`Assalam-o-Alaikum ${state.settings.brandName}, Order ${o.id} (${formatPKR(o.total)}) for ${o.customer.fullName} - ${o.customer.address}, ${o.customer.area}, ${o.customer.city}`)}" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm">Send Order on WhatsApp</a>
+          <button type="button" onclick="closeCart()" class="w-full py-2.5 rounded-xl bg-stone-200 text-stone-800 font-semibold text-sm">Continue Shopping</button>`;
+        return;
+      }
+
+      if (state.cartView === "checkout") {
+        if (title) title.textContent = "Checkout";
+        const totals = calculateCartTotals();
+        const u = state.currentUser || {};
+        body.innerHTML = `
+          <form id="checkout-form" onsubmit="submitOrder(event)" class="space-y-3.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Name *</label><input required name="fullName" value="${escapeHTML(u.name || "")}" placeholder="e.g. Muhammad Ali" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Phone / WhatsApp *</label><input required name="phone" value="${escapeHTML(u.phone || "")}" placeholder="0300-1234567" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email (optional)</label><input type="email" name="email" value="${escapeHTML(u.email || "")}" placeholder="you@example.com" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">City *</label><input required id="checkout-city" name="city" value="${escapeHTML(u.city || "Karachi")}" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Area *</label><input required id="checkout-area" name="area" value="${escapeHTML(u.area || "")}" placeholder="Clifton / DHA / Gulshan" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+            </div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Delivery Address *</label><textarea required id="checkout-address" name="address" rows="2" placeholder="House #, Street, Area / Sector" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700">${escapeHTML(u.address || "")}</textarea></div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Order Notes (optional)</label><input name="notes" placeholder="Any delivery instructions..." class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+          </form>`;
+        footer.innerHTML = `
+          <div class="flex items-center justify-between text-sm font-bold text-brand-900">
+            <span>Total (Cash on Delivery)</span>
+            <span>${formatPKR(totals.grandTotal)}</span>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="state.cartView='cart'; renderCartDrawer();" class="px-4 py-3 rounded-xl bg-stone-200 text-stone-800 text-sm font-semibold">Back</button>
+            <button type="submit" form="checkout-form" class="flex-1 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Confirm Order</button>
+          </div>`;
+        return;
+      }
+
+      if (title) title.textContent = "Your Cart";
+      if (state.cart.length === 0) {
+        body.innerHTML = `<div class="text-center py-16 text-stone-500 text-sm">Your cart is empty.</div>`;
+        footer.innerHTML = `<button type="button" onclick="closeCart()" class="w-full py-3 rounded-xl bg-brand-900 text-white text-sm font-semibold">Browse Products</button>`;
+        return;
+      }
+
+      const totals = calculateCartTotals();
+      body.innerHTML = state.cart.map((item, i) => `
+        <div class="flex gap-3 p-3 rounded-2xl border border-stone-200 bg-white">
+          <img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.name)}" class="w-16 h-20 rounded-xl object-cover bg-stone-100 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <p class="font-display font-bold text-sm text-stone-900 truncate">${escapeHTML(item.name)}</p>
+            <p class="text-xs text-stone-500">${escapeHTML(item.variationLabel)} · ${formatPKR(item.price)}</p>
+            <div class="flex items-center gap-2 mt-2">
+              <button type="button" onclick="updateCartQty(${i}, -1)" class="w-7 h-7 rounded-lg bg-stone-100 font-bold text-xs">−</button>
+              <span class="text-xs font-bold">${item.qty}</span>
+              <button type="button" onclick="updateCartQty(${i}, 1)" class="w-7 h-7 rounded-lg bg-stone-100 font-bold text-xs">+</button>
+            </div>
+          </div>
+        </div>`).join("");
+      footer.innerHTML = `
+        <div class="space-y-1 text-xs text-stone-600">
+          <div class="flex justify-between"><span>Subtotal</span><span>${formatPKR(totals.subtotal)}</span></div>
+          ${totals.bulkDiscount > 0 ? `<div class="flex justify-between text-emerald-700 font-semibold"><span>Bulk Discount</span><span>-${formatPKR(totals.bulkDiscount)}</span></div>` : ""}
+          <div class="flex justify-between"><span>Delivery</span><span>${totals.delivery === 0 ? "FREE" : formatPKR(totals.delivery)}</span></div>
+          <div class="flex justify-between text-sm font-bold text-brand-900 pt-1 border-t border-stone-200"><span>Total</span><span>${formatPKR(totals.grandTotal)}</span></div>
+        </div>
+        <button type="button" onclick="goToCheckout()" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Proceed to Checkout</button>`;
+    }
+
+    window.submitOrder = async function (e) {
+      e.preventDefault();
+      if (state.cart.length === 0) return;
+      const form = new FormData(e.target);
+      const fullName = String(form.get("fullName") || "").trim();
+      const phone = String(form.get("phone") || "").trim();
+      const email = String(form.get("email") || "").trim();
+      const city = String(form.get("city") || "").trim();
+      const area = String(form.get("area") || "").trim();
+      const address = String(form.get("address") || "").trim();
+      const notes = String(form.get("notes") || "").trim();
+      if (!fullName || !phone || !city || !area || !address) return;
+
+      const totals = calculateCartTotals();
+      const qtyByProduct = {};
+      state.cart.forEach((item) => {
+        qtyByProduct[item.productId] = (qtyByProduct[item.productId] || 0) + (Number(item.qty) || 1);
+      });
+      state.products.forEach((prod) => {
+        if (qtyByProduct[prod.id]) {
+          prod.stock = Math.max(0, (Number(prod.stock) || 0) - qtyByProduct[prod.id]);
+        }
+      });
+
+      const order = {
+        id: "ORD-" + Math.floor(100000 + Math.random() * 900000),
+        date: new Date().toISOString().slice(0, 10),
+        status: "Pending",
+        items: [...state.cart],
+        freeGifts: totals.freeGifts,
+        subtotal: totals.subtotal,
+        bulkDiscount: totals.bulkDiscount,
+        delivery: totals.delivery,
+        total: totals.grandTotal,
+        customer: { fullName, phone, email, city, area, address, notes }
+      };
+
+      state.orders.unshift(order);
+      state.lastOrder = order;
+      state.cart = [];
+      state.cartView = "confirmation";
+      saveState();
+      sendOrderToGoogleSheet(order);
+      syncStoreToSheet("place_order", { order });
+      if (state.settings?.githubSync?.autoPublishJson && getActiveGitHubToken()) {
+        await publishStoreToRepo();
+      }
+      renderProducts();
+      updateCartBadge();
+      updateAdminBadges();
+      renderHeaderAndFooter();
+      renderCartDrawer();
+      showToast("Order placed & stock updated!");
+    };
+
+    window.openAuthOrProfile = function () {
+      if (state.isSuperUser || state.isAdmin) { openAdminPanel(); return; }
+      state.captchaA = Math.floor(2 + Math.random() * 7);
+      state.captchaB = Math.floor(2 + Math.random() * 7);
+      renderAuthModal();
+      const modal = document.getElementById("auth-modal");
+      if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+    };
+
+    window.closeAuthModal = function () {
+      const modal = document.getElementById("auth-modal");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    };
+
+    function renderAuthModal() {
+      const title = document.getElementById("auth-modal-title");
+      const body = document.getElementById("auth-modal-body");
+      if (!body) return;
+
+      if (state.currentUser) {
+        if (title) title.textContent = "My Orders & Profile";
+        const u = state.currentUser;
+        const myOrders = state.orders.filter((o) =>
+          (u.email && o.customer?.email?.toLowerCase() === u.email.toLowerCase()) ||
+          (u.phone && o.customer?.phone === u.phone)
+        );
+        body.innerHTML = `
+          <div class="space-y-4 text-sm">
+            <div class="p-4 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between">
+              <div><p class="font-bold text-brand-900">${escapeHTML(u.name)}</p><p class="text-xs text-stone-600">${escapeHTML(u.email)} · ${escapeHTML(u.phone || "")}</p></div>
+              <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-semibold text-stone-700">Sign Out</button>
+            </div>
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+              ${myOrders.length === 0 ? `<p class="text-xs text-stone-500">No orders yet.</p>` : myOrders.map((o) => `
+                <div class="p-3 rounded-xl border border-stone-200 text-xs flex justify-between"><span><strong>${escapeHTML(o.id)}</strong> · ${escapeHTML(o.status)}</span><span>${formatPKR(o.total)}</span></div>`).join("")}
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (title) title.textContent = "Login";
+      body.innerHTML = `
+        <form onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
+          <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email</label><input type="email" required name="email" placeholder="you@example.com" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+          <div><label class="text-xs font-semibold text-stone-600 block mb-1">Password</label><input type="password" required name="password" placeholder="••••••••" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-3">
+            <span class="text-xs font-bold text-stone-700">CAPTCHA: ${state.captchaA} + ${state.captchaB} = ?</span>
+            <input type="number" required name="captcha" class="w-24 px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg outline-none" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Sign In</button>
+        </form>`;
+    }
+
+    window.handleLoginSubmit = async function (e) {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const email = String(form.get("email") || "").trim().toLowerCase();
+      const password = String(form.get("password") || "");
+      const captcha = Number(form.get("captcha"));
+
+      if (captcha !== state.captchaA + state.captchaB) {
+        state.captchaA = Math.floor(2 + Math.random() * 7);
+        state.captchaB = Math.floor(2 + Math.random() * 7);
+        renderAuthModal();
+        return showToast("Incorrect CAPTCHA. Try again.");
+      }
+
+      if (email === state.settings.superUserEmail.toLowerCase() && password === state.settings.superUserPassword) {
+        state.isSuperUser = true; state.isAdmin = true;
+        saveState(); closeAuthModal(); renderHeaderAndFooter(); openAdminPanel();
+        await pullStoreFromRepo(false);
+        return;
+      }
+      if (email === state.settings.adminEmail.toLowerCase() && password === state.settings.adminPassword) {
+        state.isAdmin = true; state.isSuperUser = false;
+        saveState(); closeAuthModal(); renderHeaderAndFooter(); openAdminPanel();
+        await pullStoreFromRepo(false);
+        return;
+      }
+
+      const user = state.users.find((u) => u.email.toLowerCase() === email && u.password === password);
+      if (!user) return showToast("Invalid email or password.");
+      state.currentUser = user;
+      saveState(); renderHeaderAndFooter(); renderAuthModal();
+      showToast("Welcome back, " + user.name + "!");
+    };
+
+    window.logoutUser = function () { state.currentUser = null; saveState(); renderHeaderAndFooter(); renderAuthModal(); };
+    window.logoutAdmin = function () { state.isAdmin = false; state.isSuperUser = false; state.sessionToken = ""; saveState(); closeAdminPanel(); renderHeaderAndFooter(); showToast("Logged out of Admin."); };
+
+    function openAdminPanel() {
+      const heading = document.getElementById("admin-panel-heading");
+      if (heading) heading.textContent = state.isSuperUser ? "SuperUser Dashboard" : "Admin Dashboard";
+      const modal = document.getElementById("admin-modal");
+      if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+      updateAdminBadges();
+      switchAdminTab(state.adminTab || "products");
+    }
+
+    window.closeAdminPanel = function () {
+      const modal = document.getElementById("admin-modal");
+      if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    };
+
+    window.switchAdminTab = function (tab) {
+      state.adminTab = tab;
+      const tabs = ["products", "categories", "orders", "promotions", "reviews", "users", "settings"];
+      tabs.forEach((t) => {
+        const btn = document.getElementById("admin-tab-" + t);
+        if (!btn) return;
+        btn.className = t === tab
+          ? "px-4 py-3.5 text-sm font-semibold border-b-2 border-brand-900 text-brand-900 flex items-center gap-2 whitespace-nowrap"
+          : "px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap";
+      });
+      renderAdminContent();
+    };
+
+    window.saveAdminSettings = function (e) {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      state.settings.brandName = String(form.get("brandName") || "").trim() || "AR Products";
+      state.settings.logoUrl = String(form.get("logoUrl") || "").trim();
+      state.settings.heroSubtitle = String(form.get("heroSubtitle") || "").trim();
+      state.settings.email = String(form.get("email") || "").trim();
+      state.settings.whatsapp = String(form.get("whatsapp") || "").trim();
+      state.settings.address = String(form.get("address") || "").trim();
+      state.settings.deliveryCharges = Number(form.get("deliveryCharges")) || 0;
+      state.settings.freeDeliveryThreshold = Number(form.get("freeDeliveryThreshold")) || 0;
+      state.settings.sheetWebhookUrl = String(form.get("sheetWebhookUrl") || "").trim();
+
+      const sessionOnly = form.get("ghSessionOnlyToken") === "on";
+      const enteredToken = String(form.get("ghToken") || "").trim();
+      if (enteredToken) state.sessionToken = enteredToken;
+
+      state.settings.githubSync = {
+        enabled: form.get("ghSyncEnabled") === "on",
+        owner: String(form.get("ghOwner") || "ahmedhalvi").trim(),
+        repo: String(form.get("ghRepo") || "arproducts").trim(),
+        branch: String(form.get("ghBranch") || "main").trim() || "main",
+        sessionOnlyToken: sessionOnly,
+        autoPublishJson: form.get("ghAutoPublishJson") === "on",
+        token: sessionOnly ? "" : (enteredToken || state.sessionToken || state.settings.githubSync?.token || "")
+      };
+      state.settings.social = {
+        facebook: { enabled: form.get("fbEnabled") === "on", url: String(form.get("fbUrl") || "").trim() },
+        instagram: { enabled: form.get("igEnabled") === "on", url: String(form.get("igUrl") || "").trim() },
+        tiktok: { enabled: form.get("ttEnabled") === "on", url: String(form.get("ttUrl") || "").trim() }
+      };
+      saveState();
+      renderHeaderAndFooter();
+      syncStoreToSheet("save_settings");
+      showToast(sessionOnly ? "Settings saved (token kept in memory only)." : "Settings saved.");
+    };
+
+    async function uploadImageToGitHubAssets(dataUrl, fileName, folder = "assets") {
+      const gh = state.settings?.githubSync || {};
+      const token = getActiveGitHubToken();
+      if (!gh.enabled || !token || !gh.owner || !gh.repo) return null;
+
+      const cleanName = String(fileName || "image.jpg").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+      const baseName = cleanName.replace(/\.[a-z0-9]+$/i, "") || "upload";
+      const path = `${folder}/${baseName}-${Date.now()}.jpg`;
+      const base64Content = String(dataUrl).split(",")[1] || "";
+      if (!base64Content) return null;
+
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${path}`;
+      const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
+
+      const res = await fetch(apiUrl, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ message: `Upload ${path} via AR Products Admin`, content: base64Content, branch: gh.branch || "main" })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || `GitHub upload failed (${res.status})`);
+      }
+      return `./${path}`;
+    }
+
+    window.handleAdminImageUpload = function (inputEl, targetInputId) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.createElement("canvas");
+          const maxDim = 900;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          const target = document.getElementById(targetInputId);
+          try {
+            showToast("Uploading to GitHub assets/...");
+            const assetPath = await uploadImageToGitHubAssets(compressedDataUrl, file.name, "assets");
+            if (assetPath) {
+              if (target) target.value = assetPath;
+              if (targetInputId === "admin-logo-input") { state.settings.logoUrl = assetPath; saveState(); renderHeaderAndFooter(); }
+              showToast(`Uploaded to ${assetPath}!`);
+              return;
+            }
+          } catch (err) {
+            showToast(`GitHub upload failed: ${err.message}`);
+          }
+          if (target) target.value = compressedDataUrl;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function renderAdminContent() {
+      const container = document.getElementById("admin-content");
+      if (!container) return;
 
       if (state.adminTab === "settings") {
         const s = state.settings;
-        el.innerHTML = `
-          <form onsubmit="saveAdminSettings(event)" class="bg-white p-5 rounded-2xl border max-w-2xl space-y-3">
-            <div><label class="text-xs font-semibold block mb-1">Brand Name</label><input name="brandName" value="${escapeHTML(s.brandName)}" class="w-full px-3 py-2 text-sm border rounded-xl" /></div>
-            <div><label class="text-xs font-semibold block mb-1">Logo Path (GitHub assets/)</label><input name="logoUrl" value="${escapeHTML(s.logoUrl)}" class="w-full px-3 py-2 text-sm border rounded-xl" /></div>
-            <div><label class="text-xs font-semibold block mb-1">Subtitle</label><input name="heroSubtitle" value="${escapeHTML(s.heroSubtitle)}" class="w-full px-3 py-2 text-sm border rounded-xl" /></div>
-            <div><label class="text-xs font-semibold block mb-1">Delivery Charges (Rs.)</label><input type="number" name="deliveryCharges" value="${s.deliveryCharges ?? 250}" class="w-full px-3 py-2 text-sm border rounded-xl" /></div>
-            <div><label class="text-xs font-semibold block mb-1">Google Apps Script Web App URL</label><input name="sheetWebhookUrl" value="${escapeHTML(s.sheetWebhookUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border rounded-xl" /></div>
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Settings</button>
+        const soc = s.social || {};
+        const currentTokenValue = state.sessionToken || s.githubSync?.token || "";
+        container.innerHTML = `
+          <form onsubmit="saveAdminSettings(event)" class="bg-white p-5 rounded-2xl border border-stone-200 space-y-4">
+            <h3 class="font-display text-lg font-bold text-brand-900">Store Settings, Cross-Device Repo Sync &amp; Social</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Brand Name</label><input name="brandName" value="${escapeHTML(s.brandName)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div>
+                <label class="text-xs font-semibold text-stone-600 block mb-1">Logo URL / Upload</label>
+                <div class="flex gap-2">
+                  <input id="admin-logo-input" name="logoUrl" value="${escapeHTML(s.logoUrl || "")}" class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" />
+                  <label class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold cursor-pointer">Upload<input type="file" accept="image/*" class="hidden" onchange="handleAdminImageUpload(this,'admin-logo-input')" /></label>
+                </div>
+              </div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email</label><input name="email" value="${escapeHTML(s.email)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">WhatsApp</label><input name="whatsapp" value="${escapeHTML(s.whatsapp)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Address</label><input name="address" value="${escapeHTML(s.address)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Hero Subtitle</label><textarea name="heroSubtitle" rows="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none">${escapeHTML(s.heroSubtitle)}</textarea></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Delivery Charges (Rs.)</label><input type="number" name="deliveryCharges" value="${s.deliveryCharges}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Delivery Threshold (Rs.)</label><input type="number" name="freeDeliveryThreshold" value="${s.freeDeliveryThreshold}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Google Apps Script Web App URL (Read/Write Store &amp; Orders)</label><input name="sheetWebhookUrl" value="${escapeHTML(s.sheetWebhookUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+            </div>
+            <div class="pt-3 border-t border-stone-200 space-y-2.5">
+              <div class="flex flex-wrap gap-4">
+                <label class="flex items-center gap-2 text-xs font-bold text-brand-900">
+                  <input type="checkbox" name="ghSyncEnabled" ${s.githubSync?.enabled ? "checked" : ""} />
+                  Auto-Upload Images to GitHub assets/
+                </label>
+                <label class="flex items-center gap-2 text-xs font-bold text-brand-900">
+                  <input type="checkbox" name="ghAutoPublishJson" ${s.githubSync?.autoPublishJson !== false ? "checked" : ""} />
+                  Auto-Publish data/store.json on Order Stock Change
+                </label>
+                <label class="flex items-center gap-2 text-xs font-bold text-amber-900">
+                  <input type="checkbox" name="ghSessionOnlyToken" ${s.githubSync?.sessionOnlyToken !== false ? "checked" : ""} />
+                  Session-Only Token (Recommended for shared/other PCs)
+                </label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input name="ghOwner" value="${escapeHTML(s.githubSync?.owner || "ahmedhalvi")}" placeholder="Owner" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+                <input name="ghRepo" value="${escapeHTML(s.githubSync?.repo || "arproducts")}" placeholder="Repo" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+                <input name="ghBranch" value="${escapeHTML(s.githubSync?.branch || "main")}" placeholder="Branch" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+              </div>
+              <input type="password" name="ghToken" value="${escapeHTML(currentTokenValue)}" placeholder="GitHub Fine-Grained Token (Contents: Read & Write)" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+            </div>
+            <div class="pt-3 border-t border-stone-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <label class="p-3 rounded-xl border border-stone-200 space-y-1.5"><span class="flex items-center gap-1.5 font-semibold"><input type="checkbox" name="fbEnabled" ${soc.facebook?.enabled ? "checked" : ""} /> Facebook</span><input name="fbUrl" value="${escapeHTML(soc.facebook?.url || "")}" class="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg" /></label>
+              <label class="p-3 rounded-xl border border-stone-200 space-y-1.5"><span class="flex items-center gap-1.5 font-semibold"><input type="checkbox" name="igEnabled" ${soc.instagram?.enabled ? "checked" : ""} /> Instagram</span><input name="igUrl" value="${escapeHTML(soc.instagram?.url || "")}" class="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg" /></label>
+              <label class="p-3 rounded-xl border border-stone-200 space-y-1.5"><span class="flex items-center gap-1.5 font-semibold"><input type="checkbox" name="ttEnabled" ${soc.tiktok?.enabled ? "checked" : ""} /> TikTok</span><input name="ttUrl" value="${escapeHTML(soc.tiktok?.url || "")}" class="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg" /></label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Save Settings</button>
+              <button type="button" onclick="syncStoreToSheet('save_store').then(() => showToast('Synced to Google Sheet.'))" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Sync to Sheet</button>
+              <button type="button" onclick="publishStoreToRepo()" class="px-5 py-2.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white text-sm font-semibold">Publish data/store.json Now</button>
+            </div>
           </form>`;
+      } else {
+        container.innerHTML = `<div class="bg-white p-5 rounded-2xl border border-stone-200 text-sm text-stone-600">Use <strong>Publish JSON</strong> in the top bar after edits to share catalog, categories, stock, and approved reviews across all devices via <code>data/store.json</code>.</div>`;
+      }
+      lucide.createIcons();
+    }
+
+    function renderReviewsSection() {
+      const list = document.getElementById("approved-reviews-list");
+      const avgScoreEl = document.getElementById("reviews-avg-score");
+      const avgStarsEl = document.getElementById("reviews-avg-stars");
+      const breakdownEl = document.getElementById("reviews-breakdown");
+      const totalEl = document.getElementById("reviews-total-count");
+      if (!list) return;
+      const approved = state.reviews.filter((r) => r.status === "approved");
+      if (avgScoreEl && avgStarsEl && totalEl) {
+        if (approved.length > 0) {
+          const avg = (approved.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / approved.length).toFixed(1);
+          const rounded = Math.max(1, Math.min(5, Math.round(Number(avg))));
+          avgScoreEl.textContent = avg;
+          avgStarsEl.textContent = "★".repeat(rounded) + "☆".repeat(5 - rounded);
+          totalEl.textContent = `${approved.length} ${approved.length === 1 ? "Review" : "Reviews"}`;
+        } else {
+          avgScoreEl.textContent = "5.0"; avgStarsEl.textContent = "★★★★★"; totalEl.textContent = "0 Reviews";
+        }
+      }
+      if (breakdownEl) {
+        const counts = [5, 4, 3, 2, 1].map((star) => ({ star, count: approved.filter((r) => (Number(r.rating) || 5) === star).length }));
+        const maxCount = Math.max(1, ...counts.map((c) => c.count));
+        breakdownEl.innerHTML = counts.map(({ star, count }) => {
+          const pct = approved.length ? Math.round((count / maxCount) * 100) : (star === 5 ? 100 : 0);
+          return `<div class="flex items-center gap-1.5"><span class="w-6 text-right font-semibold text-stone-600">${star}★</span><div class="w-16 h-1.5 rounded-full bg-stone-100 overflow-hidden"><div class="h-full rounded-full bg-accent-500" style="width:${pct}%"></div></div><span class="w-3 text-stone-400">${count}</span></div>`;
+        }).join("");
+      }
+      if (approved.length === 0) {
+        list.innerHTML = `<div class="sm:col-span-2 p-8 rounded-3xl bg-white border border-stone-200/80 text-center text-sm text-stone-500">No published reviews yet.</div>`;
         return;
       }
-
-      const editing = state.products.find((p) => p.id === state.editingProductId) || null;
-      const v0 = editing?.variations?.[0] || { label: "100ml", price: 550 };
-      el.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <form onsubmit="saveAdminProduct(event)" class="lg:col-span-5 bg-white p-4 rounded-2xl border space-y-3">
-            <h3 class="font-display font-bold text-base text-brand-900">${editing ? "Edit Product" : "Add Product"}</h3>
-            <input required name="name" value="${escapeHTML(editing?.name || "")}" placeholder="Product Name" class="w-full px-3 py-2 text-sm border rounded-xl" />
-            <select name="category" class="w-full px-3 py-2 text-sm border rounded-xl bg-white">
-              ${state.categories.map((c) => `<option value="${escapeHTML(c.name)}" ${editing?.category === c.name ? "selected" : ""}>${escapeHTML(c.name)}</option>`).join("")}
-            </select>
-            <input name="image" value="${escapeHTML(editing?.image || "./assets/oil-1.jpg")}" placeholder="./assets/your-image.jpg" class="w-full px-3 py-2 text-sm border rounded-xl" />
-            <div class="grid grid-cols-3 gap-2">
-              <input name="varLabel" value="${escapeHTML(v0.label)}" placeholder="Size" class="px-2.5 py-2 text-sm border rounded-xl" />
-              <input type="number" name="price" value="${v0.price}" placeholder="Price" class="px-2.5 py-2 text-sm border rounded-xl" />
-              <input type="number" name="stock" value="${editing?.stock ?? 20}" placeholder="Stock" class="px-2.5 py-2 text-sm border rounded-xl" />
-            </div>
-            <textarea name="description" rows="2" placeholder="Description" class="w-full px-3 py-2 text-sm border rounded-xl">${escapeHTML(editing?.description || "")}</textarea>
-            <div class="flex gap-2">
-              <button type="submit" class="flex-1 py-2 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save</button>
-              <button type="button" onclick="resetAdminProductForm()" class="px-3 py-2 rounded-xl bg-stone-100 text-xs font-semibold">Clear</button>
-            </div>
-          </form>
-          <div class="lg:col-span-7 space-y-2">
-            ${state.products.map((p) => `
-              <div class="bg-white p-3 rounded-xl border flex items-center justify-between gap-2">
+      list.innerHTML = approved.map((r) => {
+        const stars = Math.max(1, Math.min(5, Number(r.rating) || 5));
+        const displayName = r.name || "Anonymous";
+        const initials = displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "AR";
+        return `
+          <article class="h-full p-5 rounded-2xl bg-white border border-stone-200/90 flex flex-col justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-3 min-w-0">
-                  <img src="${escapeHTML(p.image)}" class="w-11 h-11 rounded-lg object-cover bg-stone-100" onerror="this.onerror=null;this.src='${FALLBACK_SVG}';" />
-                  <div class="truncate">
-                    <p class="font-bold text-sm truncate">${escapeHTML(p.name)}</p>
-                    <p class="text-xs text-stone-500">${escapeHTML(p.category)} · Stock: ${p.stock} · ${formatPKR(p.variations?.[0]?.price || 0)}</p>
-                  </div>
+                  <div class="w-9 h-9 rounded-full bg-brand-900 text-accent-400 font-bold text-xs flex items-center justify-center shrink-0">${escapeHTML(initials)}</div>
+                  <div class="min-w-0"><p class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(displayName)}</p><p class="text-[11px] text-stone-400">${escapeHTML(r.date || "")}</p></div>
                 </div>
-                <div class="flex gap-1.5 shrink-0">
-                  <button onclick="editAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold">Edit</button>
-                  <button onclick="deleteAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">Delete</button>
-                </div>
-              </div>`).join("")}
-          </div>
-        </div>`;
+                <span class="text-accent-500 text-xs shrink-0">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
+              </div>
+              <p class="text-sm text-stone-700 leading-relaxed">&ldquo;${escapeHTML(r.comment)}&rdquo;</p>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    window.setReviewRating = function (rating) {
+      const val = Math.max(1, Math.min(5, Number(rating) || 5));
+      const input = document.getElementById("review-rating-input");
+      const label = document.getElementById("review-rating-label");
+      const labels = { 1: "Poor", 2: "Fair", 3: "Good", 4: "Very Good", 5: "Excellent" };
+      if (input) input.value = String(val);
+      if (label) label.textContent = `${val} / 5 ${labels[val] || ""}`;
+    };
+
+    window.submitReview = function (e) {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const name = String(form.get("name") || "").trim() || (state.currentUser?.name || "Anonymous");
+      const rating = Number(form.get("rating")) || 5;
+      const comment = String(form.get("comment") || "").trim();
+      if (!comment) return;
+      state.reviews.unshift({ id: "rev-" + Date.now(), name, rating, comment, status: "pending", date: new Date().toISOString().slice(0, 10) });
+      saveState(); updateAdminBadges(); e.target.reset(); setReviewRating(5);
+      showToast("Review submitted for admin moderation.");
+    };
+
+    function renderHeroAnimations() {
+      const pollen = document.getElementById("hero-pollen-layer");
+      if (pollen && !pollen.dataset.ready) {
+        pollen.dataset.ready = "1";
+        pollen.innerHTML = Array.from({ length: 14 }, (_, i) => {
+          const left = (i * 7.3) % 100; const top = 35 + ((i * 19) % 55); const size = 4 + (i % 5); const dur = 7 + (i % 6);
+          return `<span class="pollen-dot" style="left:${left}%;top:${top}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:-${i * 0.9}s;"></span>`;
+        }).join("");
+      }
+      const crops = document.getElementById("hero-swaying-crops");
+      if (crops && !crops.dataset.ready) {
+        crops.dataset.ready = "1";
+        const swayClasses = ["sway-slow", "sway-medium", "sway-fast"];
+        crops.innerHTML = Array.from({ length: 36 }, (_, i) => {
+          const left = (i / 35) * 100; const h = 48 + (i % 5) * 14; const cls = swayClasses[i % swayClasses.length];
+          const color = i % 3 === 0 ? "#f59e0b" : i % 2 === 0 ? "#d97706" : "#10b981";
+          return `<svg viewBox="0 0 24 90" style="left:${left}%;height:${h}px;" class="absolute bottom-0 w-5 -translate-x-1/2 ${cls}"><path d="M12 90 Q10 50 12 10" stroke="${color}" stroke-width="2.2" fill="none"/><ellipse cx="12" cy="14" rx="4" ry="8" fill="${color}"/></svg>`;
+        }).join("");
+      }
     }
 
     function renderAll() {
-      renderHeader();
-      renderCategories();
+      renderHeaderAndFooter();
+      renderCategoriesUI();
       renderProducts();
+      renderReviewsSection();
+      setReviewRating(Number(document.getElementById("review-rating-input")?.value) || 5);
+      renderHeroAnimations();
+      updateCartBadge();
+      updateAdminBadges();
+      lucide.createIcons();
     }
 
-    loadState();
-    renderAll();
-    loadStoreFromSheet();
+    window.addEventListener("DOMContentLoaded", async () => {
+      loadState();
+      renderAll();
+      const loadedFromSheet = await loadStoreFromSheet(false);
+      if (!loadedFromSheet) {
+        await loadSharedStoreFromRepo(false);
+      }
+      initCloudStore();
+    });
   </script>
 </body>
 </html>
