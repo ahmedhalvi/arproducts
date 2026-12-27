@@ -455,7 +455,6 @@
 
   <script>
     const STORAGE_KEY = "ar_products_store_v2";
-    const BUILD_VERSION = "2026-12-27-v3";
     // Optional: Paste a deployed Google Apps Script Web App URL in Settings to mirror orders into Google Sheets
     const DEFAULT_SHEET_WEBHOOK = "";
     // Optional: EmailJS config for real browser-based Email OTP (or use otpWebhookUrl in Settings)
@@ -714,22 +713,14 @@
         if (Array.isArray(parsed.orders)) state.orders = parsed.orders;
         if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
         if (parsed.currentUser) state.currentUser = parsed.currentUser;
-
-        // Force fresh admin/superuser login after a new deployment build
-        if (parsed.buildVersion !== BUILD_VERSION) {
-          state.isAdmin = false;
-          state.isSuperUser = false;
-        } else {
-          state.isAdmin = Boolean(parsed.isAdmin);
-          state.isSuperUser = Boolean(parsed.isSuperUser);
-        }
+        state.isAdmin = Boolean(parsed.isAdmin);
+        state.isSuperUser = Boolean(parsed.isSuperUser);
       } catch (_) {}
     }
 
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          buildVersion: BUILD_VERSION,
           settings: state.settings,
           categories: state.categories,
           products: state.products,
@@ -955,14 +946,10 @@
 
     function renderCategoriesUI() {
       const counts = {};
-      const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
-      const knownCats = new Set(state.categories.map((c) => norm(c.name)));
-      let unmatchedCount = 0;
-
+      const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
       state.products.forEach((p) => {
         const key = norm(p.category);
         counts[key] = (counts[key] || 0) + 1;
-        if (!knownCats.has(key)) unmatchedCount += 1;
       });
 
       const tabs = document.getElementById("category-tabs");
@@ -971,10 +958,7 @@
         const catBtns = state.categories.map((c) => `
           <button type="button" onclick="selectCategory('${escapeHTML(c.name)}', false)" class="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${norm(state.activeCategory) === norm(c.name) ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-700 border-stone-200 hover:border-brand-700"}">${escapeHTML(c.icon || "🌿")} ${escapeHTML(c.name)} (${counts[norm(c.name)] || 0})</button>
         `).join("");
-        const otherBtn = unmatchedCount > 0
-          ? `<button type="button" onclick="selectCategory('__OTHER__', false)" class="px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${state.activeCategory === "__OTHER__" ? "bg-amber-700 text-white border-amber-700" : "bg-amber-50 text-amber-900 border-amber-200"}">Other / Mismatch (${unmatchedCount})</button>`
-          : "";
-        tabs.innerHTML = allBtn + catBtns + otherBtn;
+        tabs.innerHTML = allBtn + catBtns;
       }
 
       const heroCards = document.getElementById("hero-category-cards");
@@ -1006,14 +990,9 @@
     function renderProducts() {
       const grid = document.getElementById("products-grid");
       if (!grid) return;
-      const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
-      const knownCats = new Set(state.categories.map((c) => norm(c.name)));
+      const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
       const filtered = state.products.filter((p) => {
-        const catMatch = state.activeCategory === "All"
-          ? true
-          : state.activeCategory === "__OTHER__"
-            ? !knownCats.has(norm(p.category))
-            : norm(p.category) === norm(state.activeCategory);
+        const catMatch = state.activeCategory === "All" || norm(p.category) === norm(state.activeCategory);
         const q = state.searchQuery;
         const searchMatch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q);
         return catMatch && searchMatch;
