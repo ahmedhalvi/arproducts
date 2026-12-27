@@ -515,7 +515,6 @@
         name: "Amla & Shikakai Herbal Hair Oil",
         category: "Herbal Oil",
         image: "./assets/oil-1.jpg",
-        stock: 20,
         description: "Cold-pressed pure mustard and coconut base infused with Amla, Shikakai, Reetha, and Rosemary for thicker, stronger hair.",
         bulkMinUnits: 3,
         bulkDiscountAmount: 150,
@@ -530,7 +529,6 @@
         name: "Red Chilli Powder",
         category: "Spices",
         image: "./assets/spice-1.jpg",
-        stock: 20,
         description: "Sun-dried whole red chillies finely ground in small batches for rich natural color and balanced heat.",
         variations: [
           { label: "250g", price: 420, originalPrice: 480 },
@@ -543,7 +541,6 @@
         name: "Mixed Village Achaar",
         category: "Pickles",
         image: "./assets/pickle-1.jpg",
-        stock: 20,
         description: "Raw mango, lemon, green chilli, and carrot cured in pure sarson oil with fenugreek and nigella seeds.",
         variations: [
           { label: "500g", price: 650, originalPrice: 750 },
@@ -555,7 +552,6 @@
         name: "Lachedar Frozen Parathas",
         category: "Frozen Items",
         image: "./assets/frozen-1.jpg",
-        stock: 20,
         description: "Flaky multi-layered parathas ready from tawa in 3 minutes with zero artificial dough conditioners.",
         variations: [
           { label: "5 pcs", price: 520 },
@@ -706,12 +702,12 @@
 
     function loadState() {
       try {
-        if (Array.isArray(parsed.products) && parsed.products.length) {
-          state.products = parsed.products.map((p) => ({
-            ...p,
-            stock: Number.isFinite(Number(p.stock)) ? Math.max(0, Math.floor(Number(p.stock))) : 20
-          }));
-        }
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.settings) state.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+        if (Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
+        if (Array.isArray(parsed.products) && parsed.products.length) state.products = parsed.products;
         // Sync products whose category is an old alias of "Spices" (e.g. "species") to the current spices category name
         const spicesCat = state.categories.find((c) => c.id === "cat-spices");
         if (spicesCat) {
@@ -1040,17 +1036,12 @@
       grid.innerHTML = filtered.map((p) => {
         const v = p.variations?.[0] || { label: "Standard", price: 0 };
         const pct = getDiscountPercent(v.originalPrice, v.price);
-        const stock = Math.max(0, Number(p.stock) || 0);
-        const isOut = stock <= 0;
         return `
           <article onclick="openProductModal('${p.id}')" class="group bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs hover:shadow-xl transition-all cursor-pointer flex flex-col">
             <div class="relative aspect-[3/4] bg-stone-100 overflow-hidden">
-              <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isOut ? "opacity-60 grayscale" : ""}" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
-              ${isOut
-                ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-stone-900 text-white text-[11px] font-bold shadow">Out of Stock</span>`
-                : (pct > 0 ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold shadow">${pct}% OFF</span>` : "")}
+              <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
+              ${pct > 0 ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold shadow">${pct}% OFF</span>` : ""}
               <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-xs">${escapeHTML(p.category)}</span>
-              <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-full ${isOut ? "bg-red-600 text-white" : "bg-white/90 text-stone-800"} text-[10px] font-bold">${isOut ? "Out of Stock" : `${stock} in stock`}</span>
             </div>
             <div class="p-4 flex-1 flex flex-col justify-between gap-3">
               <div>
@@ -1066,7 +1057,7 @@
                   <button type="button" onclick="event.stopPropagation(); openShareModal('${p.id}')" title="Share product" aria-label="Share product" class="p-1.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-brand-50 text-stone-700 hover:text-brand-900 transition-colors">
                     <i data-lucide="share-2" class="w-4 h-4"></i>
                   </button>
-                  <button type="button" ${isOut ? "disabled" : `onclick="event.stopPropagation(); quickAddProduct('${p.id}')"`} class="px-3 py-1.5 rounded-xl text-xs font-semibold ${isOut ? "bg-stone-200 text-stone-500 cursor-not-allowed" : "bg-brand-900 hover:bg-brand-800 text-white"}">${isOut ? "Out of Stock" : "Add"}</button>
+                  <button type="button" onclick="event.stopPropagation(); quickAddProduct('${p.id}')" class="px-3 py-1.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold">Add</button>
                 </div>
               </div>
             </div>
@@ -1204,10 +1195,7 @@
     };
 
     window.changeModalQty = function (delta) {
-      const prod = state.products.find((p) => p.id === state.modalProductId);
-      const maxStock = Math.max(0, Number(prod?.stock) || 0);
-      if (maxStock <= 0) { state.modalQty = 0; renderProductModal(); return; }
-      state.modalQty = Math.max(1, Math.min(maxStock, (state.modalQty || 1) + delta));
+      state.modalQty = Math.max(1, (state.modalQty || 1) + delta);
       renderProductModal();
     };
 
@@ -1218,24 +1206,16 @@
       const vars = prod.variations?.length ? prod.variations : [{ label: "Standard", price: 0 }];
       const v = vars[state.modalVariationIdx] || vars[0];
       const pct = getDiscountPercent(v.originalPrice, v.price);
-      const stock = Math.max(0, Number(prod.stock) || 0);
-      const isOut = stock <= 0;
-      if (!isOut && state.modalQty > stock) state.modalQty = stock;
 
       wrap.innerHTML = `
         <div class="relative aspect-[3/4] md:aspect-auto bg-stone-100">
-          <img src="${escapeHTML(prod.image)}" alt="${escapeHTML(prod.name)}" class="w-full h-full object-cover ${isOut ? "opacity-60 grayscale" : ""}" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
-          ${isOut
-            ? `<span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-stone-900 text-white text-xs font-bold shadow">Out of Stock</span>`
-            : (pct > 0 ? `<span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-bold shadow">${pct}% OFF</span>` : "")}
+          <img src="${escapeHTML(prod.image)}" alt="${escapeHTML(prod.name)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
+          ${pct > 0 ? `<span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-bold shadow">${pct}% OFF</span>` : ""}
         </div>
         <div class="p-6 sm:p-7 flex flex-col justify-between gap-5">
           <div class="space-y-4">
             <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-900 text-xs font-semibold">${escapeHTML(prod.category)}</span>
-                <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isOut ? "bg-red-100 text-red-700" : "bg-emerald-50 text-emerald-800"}">${isOut ? "Out of Stock" : `${stock} available`}</span>
-              </div>
+              <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-900 text-xs font-semibold">${escapeHTML(prod.category)}</span>
               <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <h3 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">${escapeHTML(prod.name)}</h3>
@@ -1256,13 +1236,13 @@
                 <p class="text-2xl font-bold text-brand-900">Now ${formatPKR(v.price)}</p>
               </div>
               <div class="inline-flex items-center border border-stone-300 rounded-xl bg-stone-50">
-                <button type="button" ${isOut ? "disabled" : "onclick=\"changeModalQty(-1)\""} class="px-3 py-2 font-bold text-stone-700 disabled:opacity-40">−</button>
-                <span class="px-3 py-2 text-sm font-bold text-stone-900">${isOut ? 0 : state.modalQty}</span>
-                <button type="button" ${isOut ? "disabled" : "onclick=\"changeModalQty(1)\""} class="px-3 py-2 font-bold text-stone-700 disabled:opacity-40">+</button>
+                <button type="button" onclick="changeModalQty(-1)" class="px-3 py-2 font-bold text-stone-700">−</button>
+                <span class="px-3 py-2 text-sm font-bold text-stone-900">${state.modalQty}</span>
+                <button type="button" onclick="changeModalQty(1)" class="px-3 py-2 font-bold text-stone-700">+</button>
               </div>
             </div>
             <div class="flex items-center gap-2.5">
-              <button type="button" ${isOut ? "disabled" : "onclick=\"addModalProductToCart()\""} class="flex-1 py-3.5 rounded-xl font-semibold text-sm shadow-md transition-colors ${isOut ? "bg-stone-300 text-stone-600 cursor-not-allowed" : "bg-accent-600 hover:bg-accent-500 text-white"}">${isOut ? "Out of Stock" : "Add to Cart"}</button>
+              <button type="button" onclick="addModalProductToCart()" class="flex-1 py-3.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm shadow-md transition-colors">Add to Cart</button>
               <button type="button" onclick="openShareModal('${prod.id}')" title="Share product" aria-label="Share product" class="px-4 py-3.5 rounded-xl border border-stone-300 bg-stone-50 hover:bg-brand-50 text-stone-700 hover:text-brand-900 font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors">
                 <i data-lucide="share-2" class="w-4 h-4"></i>
                 <span>Share</span>
@@ -1272,39 +1252,6 @@
         </div>
       `;
       lucide.createIcons();
-    }
-
-    window.quickAddProduct = function (productId) {
-      const prod = state.products.find((p) => p.id === productId);
-      if (!prod) return;
-      const v = prod.variations?.[0] || { label: "Standard", price: 0 };
-      addToCartItem(prod, v, 1);
-    };
-
-    window.addModalProductToCart = function () {
-      const prod = state.products.find((p) => p.id === state.modalProductId);
-      if (!prod) return;
-      const v = prod.variations?.[state.modalVariationIdx] || { label: "Standard", price: 0 };
-      addToCartItem(prod, v, state.modalQty || 1);
-      closeProductModal();
-      openCart();
-    };
-
-    function addToCartItem(prod, variation, qty) {
-      const stock = Math.max(0, Number(prod.stock) || 0);
-      if (stock <= 0) return showToast(`${prod.name} is Out of Stock.`);
-      const currentInCart = state.cart
-        .filter((i) => i.productId === prod.id)
-        .reduce((s, i) => s + (Number(i.qty) || 1), 0);
-      const remaining = Math.max(0, stock - currentInCart);
-      if (remaining <= 0) return showToast(`Only ${stock} unit(s) available in stock.`);
-      const addQty = Math.min(qty, remaining);
-      const existing = state.cart.find((i) => i.productId === prod.id && i.variationLabel === variation.label);
-      if (existing) existing.qty += addQty;
-      else state.cart.push({ productId: prod.id, name: prod.name, image: prod.image, variationLabel: variation.label, price: variation.price, qty: addQty });
-      saveState();
-      updateCartBadge();
-      showToast(`Added ${addQty} × ${prod.name} (${variation.label}) to cart.`);
     }
 
     window.quickAddProduct = function (productId) {
@@ -1347,14 +1294,6 @@
     window.updateCartQty = function (idx, delta) {
       const item = state.cart[idx];
       if (!item) return;
-      if (delta > 0) {
-        const prod = state.products.find((p) => p.id === item.productId);
-        const stock = Math.max(0, Number(prod?.stock) || 0);
-        const totalProdQty = state.cart
-          .filter((i) => i.productId === item.productId)
-          .reduce((s, i) => s + (Number(i.qty) || 1), 0);
-        if (totalProdQty >= stock) return showToast(`Only ${stock} unit(s) left in stock.`);
-      }
       item.qty += delta;
       if (item.qty <= 0) state.cart.splice(idx, 1);
       saveState();
@@ -1457,17 +1396,194 @@
       }
 
       const totals = calculateCartTotals();
-      // Deduct purchased quantities from product stock
-      const qtyByProduct = {};
-      state.cart.forEach((item) => {
-        qtyByProduct[item.productId] = (qtyByProduct[item.productId] || 0) + (Number(item.qty) || 1);
-      });
-      state.products.forEach((prod) => {
-        if (qtyByProduct[prod.id]) {
-          prod.stock = Math.max(0, (Number(prod.stock) || 0) - qtyByProduct[prod.id]);
-        }
-      });
+      const threshold = Number(state.settings.freeDeliveryThreshold) || 0;
+      const pctFree = threshold > 0 ? Math.min(100, Math.round((totals.subtotal / threshold) * 100)) : 100;
 
+      body.innerHTML = `
+        ${threshold > 0 ? `
+          <div class="p-3 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-900 space-y-1.5">
+            <p class="font-semibold">${totals.isFreeDelivery ? "You unlocked FREE Delivery!" : `Add ${formatPKR(Math.max(0, threshold - totals.subtotal))} more for FREE Delivery.`}</p>
+            <div class="w-full h-1.5 bg-brand-100 rounded-full overflow-hidden"><div class="h-full bg-brand-700" style="width:${pctFree}%"></div></div>
+          </div>` : ""}
+        ${state.cart.map((item, idx) => `
+          <div class="flex gap-3 p-3 rounded-2xl border border-stone-200 bg-white">
+            <img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.name)}" class="w-16 aspect-[3/4] rounded-xl object-cover bg-stone-100 shrink-0" />
+            <div class="flex-1 min-w-0">
+              <h4 class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(item.name)}</h4>
+              <p class="text-xs text-stone-500">${escapeHTML(item.variationLabel)} · ${formatPKR(item.price)}</p>
+              <div class="flex items-center justify-between mt-2">
+                <div class="inline-flex items-center border border-stone-300 rounded-lg">
+                  <button type="button" onclick="updateCartQty(${idx}, -1)" class="px-2 py-0.5 text-xs font-bold">−</button>
+                  <span class="px-2.5 py-0.5 text-xs font-semibold">${item.qty}</span>
+                  <button type="button" onclick="updateCartQty(${idx}, 1)" class="px-2 py-0.5 text-xs font-bold">+</button>
+                </div>
+                <span class="text-sm font-bold text-brand-900">${formatPKR(item.price * item.qty)}</span>
+              </div>
+            </div>
+          </div>`).join("")}
+        ${totals.freeGifts.map((g) => `
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold flex items-center justify-between">
+            <span>🎁 FREE Gift: ${escapeHTML(g.productName)} × ${g.qty}</span>
+            <span>Rs. 0</span>
+          </div>`).join("")}`;
+
+      footer.innerHTML = `
+        <div class="space-y-1 text-xs text-stone-600">
+          <div class="flex justify-between"><span>Subtotal (${totals.totalUnits} units)</span><span class="font-semibold text-stone-900">${formatPKR(totals.subtotal)}</span></div>
+          ${totals.bulkDiscount > 0 ? `<div class="flex justify-between text-emerald-700 font-semibold"><span>Bulk Discount</span><span>−${formatPKR(totals.bulkDiscount)}</span></div>` : ""}
+          <div class="flex justify-between"><span>Delivery</span><span class="font-semibold text-stone-900">${totals.delivery === 0 ? "FREE" : formatPKR(totals.delivery)}</span></div>
+          <div class="flex justify-between text-sm font-bold text-brand-900 pt-1 border-t border-stone-200"><span>Grand Total</span><span>${formatPKR(totals.grandTotal)}</span></div>
+        </div>
+        <button type="button" onclick="goToCheckout()" class="w-full py-3 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm shadow-md">Proceed to Checkout</button>`;
+    }
+
+    function initCheckoutMap() {
+      const el = document.getElementById("checkout-leaflet-map");
+      if (!el) return;
+      if (state.leafletMap) {
+        try { state.leafletMap.remove(); } catch (_) {}
+        state.leafletMap = null;
+      }
+      if (typeof L === "undefined") {
+        renderFallbackSvgMap(el);
+        return;
+      }
+      try {
+        const { lat, lng } = state.checkoutCoords;
+        const map = L.map(el).setView([lat, lng], 13);
+        const tileLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+          attribution: "Esri",
+          maxZoom: 19
+        });
+        tileLayer.on("tileerror", () => {
+          if (!el.dataset.fallback) {
+            el.dataset.fallback = "1";
+            renderFallbackSvgMap(el);
+          }
+        });
+        tileLayer.addTo(map);
+        const marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+        map.on("click", (ev) => {
+          marker.setLatLng(ev.latlng);
+          reverseGeocodePin(ev.latlng.lat, ev.latlng.lng);
+        });
+        marker.on("dragend", () => {
+          const pos = marker.getLatLng();
+          reverseGeocodePin(pos.lat, pos.lng);
+        });
+        state.leafletMap = map;
+        state.leafletMarker = marker;
+      } catch (_) {
+        renderFallbackSvgMap(el);
+      }
+    }
+
+    function renderFallbackSvgMap(el) {
+      el.innerHTML = `
+        <svg onclick="handleSvgMapClick(event)" viewBox="0 0 400 200" class="w-full h-full cursor-crosshair">
+          <rect width="400" height="200" fill="#ecfdf5"/>
+          <path d="M0 55 H400 M0 115 H400 M0 165 H400 M90 0 V200 M205 0 V200 M315 0 V200" stroke="#a7f3d0" stroke-width="2"/>
+          <text x="14" y="24" font-size="11" fill="#065f46" font-weight="600">Interactive Street Pin Map (Click to drop pin)</text>
+        </svg>`;
+    }
+
+    window.handleSvgMapClick = function (e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const rx = (e.clientX - rect.left) / rect.width;
+      const ry = (e.clientY - rect.top) / rect.height;
+      const lat = 24.78 + (1 - ry) * 0.16;
+      const lng = 66.99 + rx * 0.16;
+      setPinPreset(lat, lng, "Karachi", rx < 0.4 ? "Clifton" : rx < 0.7 ? "DHA" : "Gulshan");
+    };
+
+    window.setPinPreset = function (lat, lng, city, area) {
+      state.checkoutCoords = { lat, lng };
+      const lbl = document.getElementById("pin-coords-label");
+      if (lbl) lbl.textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      if (state.leafletMap && state.leafletMarker) {
+        state.leafletMarker.setLatLng([lat, lng]);
+        state.leafletMap.setView([lat, lng], 14);
+      }
+      const cityEl = document.getElementById("checkout-city");
+      const areaEl = document.getElementById("checkout-area");
+      const addrEl = document.getElementById("checkout-address");
+      if (cityEl) cityEl.value = city;
+      if (areaEl) areaEl.value = area;
+      if (addrEl && !addrEl.value.trim()) addrEl.value = `${area}, ${city}`;
+    };
+
+    window.searchPinLocation = async function () {
+      const q = document.getElementById("pin-search-input")?.value?.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q + ", Pakistan")}`);
+        const data = await res.json();
+        if (data && data[0]) {
+          const lat = parseFloat(data[0].lat);
+          const lng = parseFloat(data[0].lon);
+          setPinPreset(lat, lng, "Pakistan", q);
+          reverseGeocodePin(lat, lng);
+          return;
+        }
+      } catch (_) {}
+      showToast("Location not found. Try clicking on the map.");
+    };
+
+    window.useCurrentLocationPin = function () {
+      if (!navigator.geolocation) return showToast("GPS not supported.");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setPinPreset(pos.coords.latitude, pos.coords.longitude, "Karachi", "Current Location");
+          reverseGeocodePin(pos.coords.latitude, pos.coords.longitude);
+        },
+        () => showToast("Could not read GPS location.")
+      );
+    };
+
+    async function reverseGeocodePin(lat, lng) {
+      state.checkoutCoords = { lat, lng };
+      const lbl = document.getElementById("pin-coords-label");
+      if (lbl) lbl.textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        const addr = data?.address || {};
+        const city = addr.city || addr.town || addr.county || "Karachi";
+        const area = addr.suburb || addr.neighbourhood || addr.road || "Selected Area";
+        const cityEl = document.getElementById("checkout-city");
+        const areaEl = document.getElementById("checkout-area");
+        const addrEl = document.getElementById("checkout-address");
+        if (cityEl) cityEl.value = city;
+        if (areaEl) areaEl.value = area;
+        if (addrEl) addrEl.value = data.display_name || `${area}, ${city}`;
+      } catch (_) {}
+    }
+
+    window.submitOrder = function (e) {
+      e.preventDefault();
+      if (state.cart.length === 0) return;
+      const form = new FormData(e.target);
+      const fullName = String(form.get("fullName") || "").trim();
+      const phone = String(form.get("phone") || "").trim();
+      const email = String(form.get("email") || "").trim();
+      const city = String(form.get("city") || "").trim();
+      const area = String(form.get("area") || "").trim();
+      const address = String(form.get("address") || "").trim();
+      const notes = String(form.get("notes") || "").trim();
+      const createAccount = form.get("createAccount") === "on";
+
+      if (createAccount && !state.currentUser && email) {
+        const existing = state.users.find((u) => String(u.email || "").toLowerCase() === email.toLowerCase());
+        if (existing) {
+          state.currentUser = existing;
+        } else {
+          const newUser = { id: "usr-" + Date.now(), name: fullName, email, phone, city, area, address, password: Math.random().toString(36).slice(2, 10), active: true };
+          state.users.push(newUser);
+          state.currentUser = newUser;
+        }
+      }
+
+      const totals = calculateCartTotals();
       const order = {
         id: "ORD-" + Math.floor(100000 + Math.random() * 900000),
         date: new Date().toISOString().slice(0, 10),
@@ -1487,12 +1603,11 @@
       state.cartView = "confirmation";
       saveState();
       sendOrderToGoogleSheet(order);
-      renderProducts();
       updateCartBadge();
       updateAdminBadges();
       renderHeaderAndFooter();
       renderCartDrawer();
-      showToast("Order placed & stock updated!");
+      showToast("Order placed successfully!");
     };
 
     // Auth & Profile Modal
@@ -1805,7 +1920,6 @@
       const description = String(form.get("description") || "").trim();
       const bulkMinUnits = Math.max(0, Number(form.get("bulkMinUnits")) || 0);
       const bulkDiscountAmount = Math.max(0, Number(form.get("bulkDiscountAmount")) || 0);
-      const stock = Math.max(0, Math.floor(Number(form.get("stock")) || 0));
       if (!name) return;
 
       const cleanedVariants = (state.draftProductVariants || [])
@@ -1828,7 +1942,6 @@
           existing.name = name;
           existing.category = category;
           existing.image = image;
-          existing.stock = stock;
           existing.description = description;
           existing.bulkMinUnits = bulkMinUnits;
           existing.bulkDiscountAmount = bulkDiscountAmount;
@@ -1843,7 +1956,6 @@
           name,
           category,
           image,
-          stock,
           description,
           bulkMinUnits,
           bulkDiscountAmount,
@@ -2361,8 +2473,8 @@
                     <input type="number" value="${v.originalPrice || ""}" oninput="syncDraftVariant(${i},'originalPrice',this.value)" placeholder="Orig." class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg outline-none" />
                     <button type="button" onclick="removeDraftVariantRow(${i})" class="col-span-2 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold">×</button>
                   </div>`).join("")}
-              <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200">
-                <div><label class="text-xs font-semibold text-amber-950 block mb-1">Stock Qty</label><input type="number" min="0" name="stock" value="${editing?.stock ?? 20}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200">
                 <div><label class="text-xs font-semibold text-amber-950 block mb-1">Bulk Min Units</label><input type="number" min="0" name="bulkMinUnits" value="${editing?.bulkMinUnits ?? 0}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
                 <div><label class="text-xs font-semibold text-amber-950 block mb-1">Bulk Discount (Rs.)</label><input type="number" min="0" name="bulkDiscountAmount" value="${editing?.bulkDiscountAmount ?? 0}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
               </div>
@@ -2378,7 +2490,7 @@
                   <div data-prod-idx="${idx}" class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3 cursor-grab">
                     <div class="flex items-center gap-3 min-w-0">
                       <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-10 aspect-[3/4] rounded-lg object-cover bg-stone-100 shrink-0" />
-                      <div class="min-w-0"><p class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(p.name)}</p><p class="text-xs text-stone-500">${escapeHTML(p.category)} · <span class="${(Number(p.stock) || 0) <= 0 ? "text-red-600 font-bold" : "text-emerald-700 font-semibold"}">Stock: ${Number(p.stock) || 0}</span> · ${(p.variations || []).length} variants · ${formatPKR(p.variations?.[0]?.price || 0)}</p></div>
+                      <div class="min-w-0"><p class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(p.name)}</p><p class="text-xs text-stone-500">${escapeHTML(p.category)} · ${(p.variations || []).length} variants · ${formatPKR(p.variations?.[0]?.price || 0)}</p></div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       <button type="button" onclick="moveProduct(${idx}, -1)" class="px-2 py-1 rounded bg-stone-100 text-xs font-bold">↑</button>
