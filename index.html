@@ -706,6 +706,23 @@
 
     function loadState() {
       try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+
+        if (parsed.settings && typeof parsed.settings === "object") {
+          state.settings = {
+            ...DEFAULT_SETTINGS,
+            ...parsed.settings,
+            githubSync: { ...DEFAULT_SETTINGS.githubSync, ...(parsed.settings.githubSync || {}) },
+            emailOtp: { ...DEFAULT_SETTINGS.emailOtp, ...(parsed.settings.emailOtp || {}) },
+            social: { ...DEFAULT_SETTINGS.social, ...(parsed.settings.social || {}) }
+          };
+        }
+        if (Array.isArray(parsed.categories) && parsed.categories.length) {
+          state.categories = parsed.categories;
+        }
         if (Array.isArray(parsed.products) && parsed.products.length) {
           state.products = parsed.products.map((p) => ({
             ...p,
