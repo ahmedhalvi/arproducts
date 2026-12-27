@@ -712,10 +712,16 @@
         if (!parsed || typeof parsed !== "object") return;
 
         if (parsed.settings && typeof parsed.settings === "object") {
+          const prevGh = state.settings.githubSync || DEFAULT_SETTINGS.githubSync;
+          const nextGh = parsed.settings.githubSync || {};
           state.settings = {
             ...DEFAULT_SETTINGS,
             ...parsed.settings,
-            githubSync: { ...DEFAULT_SETTINGS.githubSync, ...(parsed.settings.githubSync || {}) },
+            githubSync: {
+              ...DEFAULT_SETTINGS.githubSync,
+              ...nextGh,
+              token: nextGh.token || prevGh.token || ""
+            },
             emailOtp: { ...DEFAULT_SETTINGS.emailOtp, ...(parsed.settings.emailOtp || {}) },
             social: { ...DEFAULT_SETTINGS.social, ...(parsed.settings.social || {}) }
           };
