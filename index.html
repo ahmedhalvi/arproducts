@@ -155,6 +155,7 @@
   <!-- Hero Section with Animated Nature Scene -->
   <section id="top" class="relative overflow-hidden bg-brand-950 text-white">
     <div class="absolute inset-0 pointer-events-none overflow-hidden">
+      <!-- Layered organic forest & sunlit valley backdrop (works offline + online) -->
       <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full object-cover animate-ken-burns opacity-95" aria-hidden="true">
         <defs>
           <linearGradient id="forestSky" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -171,8 +172,11 @@
         </defs>
         <rect width="1600" height="900" fill="url(#forestSky)" />
         <rect width="1600" height="900" fill="url(#sunGlow)" />
+        <!-- Distant misty hills -->
         <path d="M0 540 Q320 430 680 510 T1600 470 L1600 900 L0 900 Z" fill="#064e3b" opacity="0.62" />
+        <!-- Midground forest canopy silhouettes -->
         <path d="M0 610 Q140 530 280 595 Q440 500 620 580 Q820 510 1040 590 Q1280 520 1600 600 L1600 900 L0 900 Z" fill="#03362a" opacity="0.82" />
+        <!-- Stylized pine / organic trees along horizon -->
         <g fill="#022c22" opacity="0.85">
           <polygon points="110,630 155,450 200,630" />
           <polygon points="195,640 250,415 305,640" />
@@ -182,6 +186,7 @@
           <polygon points="1290,640 1350,460 1410,640" />
           <polygon points="1430,635 1495,430 1560,635" />
         </g>
+        <!-- Foreground golden meadow -->
         <path d="M0 695 Q420 640 860 705 T1600 675 L1600 900 L0 900 Z" fill="#022c22" opacity="0.92" />
       </svg>
       <img
@@ -397,8 +402,6 @@
           <h3 id="admin-panel-heading" class="font-display text-lg sm:text-xl font-bold">Admin Dashboard</h3>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="pullStoreFromRepo(true)" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Sync Repo</button>
-          <button type="button" onclick="publishStoreToRepo()" class="px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-xs font-semibold">Publish JSON</button>
           <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Logout</button>
           <button type="button" onclick="closeAdminPanel()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
@@ -452,9 +455,10 @@
 
   <script>
     const STORAGE_KEY = "ar_products_store_v2";
-    const BUILD_VERSION = "2026-12-28-v4";
-    const SHARED_STORE_PATH = "./data/store.json";
+    const BUILD_VERSION = "2026-12-27-v3";
+    // Optional: Paste a deployed Google Apps Script Web App URL in Settings to mirror orders into Google Sheets
     const DEFAULT_SHEET_WEBHOOK = "";
+    // Optional: EmailJS config for real browser-based Email OTP (or use otpWebhookUrl in Settings)
     const DEFAULT_EMAILJS_CONFIG = {
       publicKey: "",
       serviceId: "",
@@ -470,9 +474,7 @@
         owner: "ahmedhalvi",
         repo: "arproducts",
         branch: "main",
-        token: "",
-        sessionOnlyToken: true,
-        autoPublishJson: true
+        token: ""
       },
       sheetWebhookUrl: DEFAULT_SHEET_WEBHOOK,
       emailOtp: { ...DEFAULT_EMAILJS_CONFIG },
@@ -597,227 +599,12 @@
       checkoutCoords: { lat: 24.8138, lng: 67.0299 },
       leafletMap: null,
       leafletMarker: null,
-      pendingDeleteCallback: null,
-      sessionToken: ""
+      pendingDeleteCallback: null
     };
 
     let cloudDb = null;
     let cloudUser = null;
     let cloudAppId = "arproducts-store";
-
-    function getActiveGitHubToken() {
-      const gh = state.settings?.githubSync || {};
-      if (gh.sessionOnlyToken) return state.sessionToken || "";
-      return state.sessionToken || gh.token || "";
-    }
-
-    function getSheetApiUrl() {
-      return String(state.settings?.sheetWebhookUrl || DEFAULT_SHEET_WEBHOOK || "").trim();
-    }
-
-    async function loadStoreFromSheet(notify = false) {
-      const url = getSheetApiUrl();
-      if (!url) return false;
-      try {
-        const sep = url.includes("?") ? "&" : "?";
-        const res = await fetch(`${url}${sep}action=store&t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return false;
-        const data = await res.json();
-        const payload = data?.store || data;
-        if (!payload || typeof payload !== "object") return false;
-        applySharedStoreSnapshot(payload);
-        if (Array.isArray(payload.orders) && (state.isAdmin || state.isSuperUser)) {
-          state.orders = payload.orders;
-        }
-        renderAll();
-        if (notify) showToast("Synced from Google Sheet.");
-        return true;
-      } catch (_) {
-        if (notify) showToast("Sheet sync failed; using cached store.");
-        return false;
-      }
-    }
-
-    async function syncStoreToSheet(action = "save_store", extra = {}) {
-      const url = getSheetApiUrl();
-      if (!url) return false;
-      try {
-        await fetch(url, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action,
-            updatedAt: new Date().toISOString(),
-            store: {
-              settings: {
-                ...state.settings,
-                githubSync: {
-                  enabled: Boolean(state.settings?.githubSync?.enabled),
-                  owner: state.settings?.githubSync?.owner || "ahmedhalvi",
-                  repo: state.settings?.githubSync?.repo || "arproducts",
-                  branch: state.settings?.githubSync?.branch || "main",
-                  sessionOnlyToken: true,
-                  autoPublishJson: Boolean(state.settings?.githubSync?.autoPublishJson)
-                }
-              },
-              categories: state.categories,
-              products: state.products,
-              promotions: state.promotions,
-              reviews: state.reviews.filter((r) => r.status === "approved"),
-              orders: state.orders
-            },
-            ...extra
-          })
-        });
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    function applySharedStoreSnapshot(d) {
-      if (!d || typeof d !== "object") return;
-      const currentToken = getActiveGitHubToken();
-      if (d.settings && typeof d.settings === "object") {
-        const safeSettings = { ...d.settings };
-        if (safeSettings.githubSync) {
-          const { token: _ignoredToken, ...safeGh } = safeSettings.githubSync;
-          state.settings = {
-            ...DEFAULT_SETTINGS,
-            ...safeSettings,
-            githubSync: {
-              ...DEFAULT_SETTINGS.githubSync,
-              ...state.settings.githubSync,
-              ...safeGh,
-              token: state.settings.githubSync?.sessionOnlyToken ? "" : (state.settings.githubSync?.token || "")
-            },
-            emailOtp: { ...DEFAULT_SETTINGS.emailOtp, ...(safeSettings.emailOtp || {}) },
-            social: { ...DEFAULT_SETTINGS.social, ...(safeSettings.social || {}) }
-          };
-        }
-      }
-      if (currentToken) state.sessionToken = currentToken;
-      if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
-      if (Array.isArray(d.products) && d.products.length) {
-        state.products = d.products.map((p) => ({
-          ...p,
-          stock: Number.isFinite(Number(p.stock)) ? Math.max(0, Math.floor(Number(p.stock))) : 20
-        }));
-      }
-      if (Array.isArray(d.promotions)) state.promotions = d.promotions;
-      if (Array.isArray(d.reviews)) state.reviews = d.reviews;
-      if (Array.isArray(d.orders) && (state.isAdmin || state.isSuperUser)) {
-        state.orders = d.orders;
-      }
-    }
-
-    async function loadSharedStoreFromRepo(notify = false) {
-      try {
-        const res = await fetch(`${SHARED_STORE_PATH}?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return false;
-        const data = await res.json();
-        applySharedStoreSnapshot(data);
-        renderAll();
-        if (notify) showToast("Synced latest store data from repo.");
-        return true;
-      } catch (_) {
-        if (notify) showToast("Could not load ./data/store.json yet.");
-        return false;
-      }
-    }
-
-    window.pullStoreFromRepo = async function (notify = true) {
-      const gh = state.settings?.githubSync || {};
-      const token = getActiveGitHubToken();
-      if (token && gh.owner && gh.repo) {
-        try {
-          const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/data/store.json?ref=${encodeURIComponent(gh.branch || "main")}`;
-          const res = await fetch(apiUrl, {
-            headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
-          });
-          if (res.ok) {
-            const file = await res.json();
-            const cleanB64 = String(file.content || "").replace(/\s+/g, "");
-            const bytes = Uint8Array.from(atob(cleanB64), (c) => c.charCodeAt(0));
-            const parsed = JSON.parse(new TextDecoder().decode(bytes));
-            applySharedStoreSnapshot(parsed);
-            renderAll();
-            if (notify) showToast("Pulled latest data/store.json from GitHub.");
-            return true;
-          }
-        } catch (_) {}
-      }
-      return loadSharedStoreFromRepo(notify);
-    };
-
-    window.publishStoreToRepo = async function () {
-      const gh = state.settings?.githubSync || {};
-      const token = getActiveGitHubToken();
-      if (!gh.owner || !gh.repo || !token) {
-        return showToast("Add GitHub Owner, Repo, and Token in Settings & Social first.");
-      }
-
-      const payload = {
-        updatedAt: new Date().toISOString(),
-        settings: {
-          ...state.settings,
-          githubSync: {
-            enabled: Boolean(gh.enabled),
-            owner: gh.owner,
-            repo: gh.repo,
-            branch: gh.branch || "main",
-            sessionOnlyToken: Boolean(gh.sessionOnlyToken),
-            autoPublishJson: Boolean(gh.autoPublishJson)
-          }
-        },
-        categories: state.categories,
-        products: state.products,
-        promotions: state.promotions,
-        reviews: state.reviews.filter((r) => r.status === "approved")
-      };
-
-      const utf8Bytes = new TextEncoder().encode(JSON.stringify(payload, null, 2));
-      let binary = "";
-      utf8Bytes.forEach((b) => { binary += String.fromCharCode(b); });
-      const base64Content = btoa(binary);
-
-      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/data/store.json`;
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json"
-      };
-
-      let sha = "";
-      try {
-        const check = await fetch(`${apiUrl}?ref=${encodeURIComponent(gh.branch || "main")}`, { headers });
-        if (check.ok) {
-          const existing = await check.json();
-          sha = existing.sha || "";
-        }
-      } catch (_) {}
-
-      try {
-        const res = await fetch(apiUrl, {
-          method: "PUT",
-          headers,
-          body: JSON.stringify({
-            message: "Update data/store.json via AR Products Admin",
-            content: base64Content,
-            branch: gh.branch || "main",
-            ...(sha ? { sha } : {})
-          })
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.message || `HTTP ${res.status}`);
-        }
-        showToast("Published data/store.json to GitHub! All devices will get it.");
-      } catch (err) {
-        showToast(`Publish failed: ${err.message}`);
-      }
-    };
 
     async function initCloudStore() {
       try {
@@ -843,7 +630,13 @@
         const storeRef = doc(cloudDb, "artifacts", cloudAppId, "public", "data", "store_snapshot");
         const snap = await getDoc(storeRef);
         if (snap.exists()) {
-          applySharedStoreSnapshot(snap.data());
+          const d = snap.data();
+          if (d.settings) state.settings = { ...DEFAULT_SETTINGS, ...d.settings };
+          if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
+          if (Array.isArray(d.products) && d.products.length) state.products = d.products;
+          if (Array.isArray(d.promotions)) state.promotions = d.promotions;
+          if (Array.isArray(d.reviews)) state.reviews = d.reviews;
+          if (Array.isArray(d.orders)) state.orders = d.orders;
           renderAll();
         } else {
           await syncCloudStore();
@@ -913,34 +706,13 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object") return;
-
-        if (parsed.settings && typeof parsed.settings === "object") {
-          const nextGh = parsed.settings.githubSync || {};
-          const sessionOnly = nextGh.sessionOnlyToken !== false;
-          state.settings = {
-            ...DEFAULT_SETTINGS,
-            ...parsed.settings,
-            githubSync: {
-              ...DEFAULT_SETTINGS.githubSync,
-              ...nextGh,
-              sessionOnlyToken: sessionOnly,
-              token: sessionOnly ? "" : (nextGh.token || "")
-            },
-            emailOtp: { ...DEFAULT_SETTINGS.emailOtp, ...(parsed.settings.emailOtp || {}) },
-            social: { ...DEFAULT_SETTINGS.social, ...(parsed.settings.social || {}) }
-          };
-        }
-        if (Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
         if (Array.isArray(parsed.products) && parsed.products.length) {
           state.products = parsed.products.map((p) => ({
             ...p,
             stock: Number.isFinite(Number(p.stock)) ? Math.max(0, Math.floor(Number(p.stock))) : 20
           }));
         }
+        // Sync products whose category is an old alias of "Spices" (e.g. "species") to the current spices category name
         const spicesCat = state.categories.find((c) => c.id === "cat-spices");
         if (spicesCat) {
           const oldAliases = new Set(["species", "spices", "spice", "species / herbs", "spices / herbs"]);
@@ -956,6 +728,7 @@
         if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
         if (parsed.currentUser) state.currentUser = parsed.currentUser;
 
+        // Force fresh admin/superuser login after a new deployment build
         if (parsed.buildVersion !== BUILD_VERSION) {
           state.isAdmin = false;
           state.isSuperUser = false;
@@ -968,17 +741,9 @@
 
     function saveState() {
       try {
-        const gh = state.settings?.githubSync || {};
-        const persistSettings = {
-          ...state.settings,
-          githubSync: {
-            ...gh,
-            token: gh.sessionOnlyToken ? "" : (gh.token || "")
-          }
-        };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           buildVersion: BUILD_VERSION,
-          settings: persistSettings,
+          settings: state.settings,
           categories: state.categories,
           products: state.products,
           promotions: state.promotions,
@@ -1177,9 +942,21 @@
       const socialEl = document.getElementById("footer-social-icons");
       if (socialEl && s.social) {
         const defs = [
-          { key: "facebook", label: "Facebook", svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H8v3.2h2.8V22h2.7z"/></svg>` },
-          { key: "instagram", label: "Instagram", svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8A3.6 3.6 0 0 0 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6A3.6 3.6 0 0 0 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>` },
-          { key: "tiktok", label: "TikTok", svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.29 0 .58.04.86.13V9.4a6.33 6.33 0 0 0-.86-.06A6.34 6.34 0 0 0 3 15.68a6.34 6.34 0 0 0 10.86 4.48 6.3 6.3 0 0 0 1.86-4.48V8.8a8.26 8.26 0 0 0 4.84 1.56V6.94a4.85 4.85 0 0 1-.97-.25z"/></svg>` }
+          {
+            key: "facebook",
+            label: "Facebook",
+            svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H8v3.2h2.8V22h2.7z"/></svg>`
+          },
+          {
+            key: "instagram",
+            label: "Instagram",
+            svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.6v8.8A3.6 3.6 0 0 0 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6A3.6 3.6 0 0 0 16.4 4H7.6zm9.65 1.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>`
+          },
+          {
+            key: "tiktok",
+            label: "TikTok",
+            svg: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.29 0 .58.04.86.13V9.4a6.33 6.33 0 0 0-.86-.06A6.34 6.34 0 0 0 3 15.68a6.34 6.34 0 0 0 10.86 4.48 6.3 6.3 0 0 0 1.86-4.48V8.8a8.26 8.26 0 0 0 4.84 1.56V6.94a4.85 4.85 0 0 1-.97-.25z"/></svg>`
+          }
         ];
         socialEl.innerHTML = defs.filter((d) => s.social[d.key]?.enabled).map((d) => `
           <a href="${escapeHTML(s.social[d.key]?.url || "#")}" target="_blank" rel="noopener noreferrer" aria-label="${d.label}" title="${d.label}" class="w-9 h-9 rounded-full bg-white/10 hover:bg-accent-600 text-white flex items-center justify-center transition-colors">
@@ -1387,7 +1164,11 @@
       const { shareUrl, shareText, v } = getProductShareData(prod);
       if (navigator.share) {
         try {
-          await navigator.share({ title: `${prod.name} (${v.label})`, text: shareText, url: shareUrl });
+          await navigator.share({
+            title: `${prod.name} (${v.label})`,
+            text: shareText,
+            url: shareUrl
+          });
           showToast("Shared successfully!");
           return;
         } catch (err) {
@@ -1406,7 +1187,10 @@
       state.modalQty = 1;
       renderProductModal();
       const modal = document.getElementById("product-modal");
-      if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
     };
 
     window.closeProductModal = function () {
@@ -1509,7 +1293,9 @@
     function addToCartItem(prod, variation, qty) {
       const stock = Math.max(0, Number(prod.stock) || 0);
       if (stock <= 0) return showToast(`${prod.name} is Out of Stock.`);
-      const currentInCart = state.cart.filter((i) => i.productId === prod.id).reduce((s, i) => s + (Number(i.qty) || 1), 0);
+      const currentInCart = state.cart
+        .filter((i) => i.productId === prod.id)
+        .reduce((s, i) => s + (Number(i.qty) || 1), 0);
       const remaining = Math.max(0, stock - currentInCart);
       if (remaining <= 0) return showToast(`Only ${stock} unit(s) available in stock.`);
       const addQty = Math.min(qty, remaining);
@@ -1519,6 +1305,31 @@
       saveState();
       updateCartBadge();
       showToast(`Added ${addQty} × ${prod.name} (${variation.label}) to cart.`);
+    }
+
+    window.quickAddProduct = function (productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      const v = prod.variations?.[0] || { label: "Standard", price: 0 };
+      addToCartItem(prod, v, 1);
+    };
+
+    window.addModalProductToCart = function () {
+      const prod = state.products.find((p) => p.id === state.modalProductId);
+      if (!prod) return;
+      const v = prod.variations?.[state.modalVariationIdx] || { label: "Standard", price: 0 };
+      addToCartItem(prod, v, state.modalQty || 1);
+      closeProductModal();
+      openCart();
+    };
+
+    function addToCartItem(prod, variation, qty) {
+      const existing = state.cart.find((i) => i.productId === prod.id && i.variationLabel === variation.label);
+      if (existing) existing.qty += qty;
+      else state.cart.push({ productId: prod.id, name: prod.name, image: prod.image, variationLabel: variation.label, price: variation.price, qty });
+      saveState();
+      updateCartBadge();
+      showToast(`Added ${prod.name} (${variation.label}) to cart.`);
     }
 
     window.openCart = function () {
@@ -1539,7 +1350,9 @@
       if (delta > 0) {
         const prod = state.products.find((p) => p.id === item.productId);
         const stock = Math.max(0, Number(prod?.stock) || 0);
-        const totalProdQty = state.cart.filter((i) => i.productId === item.productId).reduce((s, i) => s + (Number(i.qty) || 1), 0);
+        const totalProdQty = state.cart
+          .filter((i) => i.productId === item.productId)
+          .reduce((s, i) => s + (Number(i.qty) || 1), 0);
         if (totalProdQty >= stock) return showToast(`Only ${stock} unit(s) left in stock.`);
       }
       item.qty += delta;
@@ -1586,12 +1399,41 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Name *</label><input required name="fullName" value="${escapeHTML(u.name || "")}" placeholder="e.g. Muhammad Ali" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">Phone / WhatsApp *</label><input required name="phone" value="${escapeHTML(u.phone || "")}" placeholder="0300-1234567" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
-              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email (optional)</label><input type="email" name="email" value="${escapeHTML(u.email || "")}" placeholder="you@example.com" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email (required if creating account)</label><input type="email" name="email" value="${escapeHTML(u.email || "")}" placeholder="you@example.com" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">City *</label><input required id="checkout-city" name="city" value="${escapeHTML(u.city || "Karachi")}" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
               <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Area *</label><input required id="checkout-area" name="area" value="${escapeHTML(u.area || "")}" placeholder="Clifton / DHA / Gulshan" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
             </div>
+
+            <div class="p-3.5 rounded-2xl border border-stone-200 bg-stone-50 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-brand-900 flex items-center gap-1.5"><i data-lucide="map-pin" class="w-4 h-4"></i> Pin Picker (click or drag pin)</span>
+                <button type="button" onclick="useCurrentLocationPin()" class="text-xs font-semibold text-brand-800 hover:underline">Use GPS</button>
+              </div>
+              <div class="flex gap-2">
+                <input id="pin-search-input" type="text" placeholder="Search street, block or area..." class="flex-1 px-3 py-1.5 text-xs bg-white border border-stone-300 rounded-lg outline-none" />
+                <button type="button" onclick="searchPinLocation()" class="px-3 py-1.5 rounded-lg bg-brand-900 text-white text-xs font-semibold">Find</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="setPinPreset(24.8138,67.0299,'Karachi','Clifton')" class="px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-[11px] font-medium">Clifton</button>
+                <button type="button" onclick="setPinPreset(24.8035,67.0650,'Karachi','DHA Phase 6')" class="px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-[11px] font-medium">DHA Phase 6</button>
+                <button type="button" onclick="setPinPreset(24.9265,67.0998,'Karachi','Gulshan')" class="px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-[11px] font-medium">Gulshan</button>
+                <button type="button" onclick="setPinPreset(31.4715,74.4065,'Lahore','DHA Lahore')" class="px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-[11px] font-medium">Lahore DHA</button>
+              </div>
+              <div id="checkout-leaflet-map" class="w-full h-48 rounded-xl overflow-hidden border border-stone-300 bg-emerald-50 relative"></div>
+              <div class="flex items-center justify-between text-[11px] text-stone-500">
+                <span>Click map or drag pin to auto-fill address</span>
+                <span id="pin-coords-label">${state.checkoutCoords.lat.toFixed(4)}, ${state.checkoutCoords.lng.toFixed(4)}</span>
+              </div>
+            </div>
+
             <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Delivery Address *</label><textarea required id="checkout-address" name="address" rows="2" placeholder="House #, Street, Area / Sector" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700">${escapeHTML(u.address || "")}</textarea></div>
             <div><label class="text-xs font-semibold text-stone-600 block mb-1">Order Notes (optional)</label><input name="notes" placeholder="Any delivery instructions..." class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+
+            ${!state.currentUser ? `
+              <label class="flex items-start gap-2.5 p-3 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-950 cursor-pointer">
+                <input type="checkbox" name="createAccount" class="mt-0.5 rounded" />
+                <span><strong>Kya aap apna account banana chahte hain?</strong> Create an account to track Pending, Confirmed &amp; Delivered orders.</span>
+              </label>` : ""}
           </form>`;
         footer.innerHTML = `
           <div class="flex items-center justify-between text-sm font-bold text-brand-900">
@@ -1602,6 +1444,8 @@
             <button type="button" onclick="state.cartView='cart'; renderCartDrawer();" class="px-4 py-3 rounded-xl bg-stone-200 text-stone-800 text-sm font-semibold">Back</button>
             <button type="submit" form="checkout-form" class="flex-1 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Confirm Order</button>
           </div>`;
+        setTimeout(initCheckoutMap, 60);
+        lucide.createIcons();
         return;
       }
 
@@ -1613,43 +1457,7 @@
       }
 
       const totals = calculateCartTotals();
-      body.innerHTML = state.cart.map((item, i) => `
-        <div class="flex gap-3 p-3 rounded-2xl border border-stone-200 bg-white">
-          <img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.name)}" class="w-16 h-20 rounded-xl object-cover bg-stone-100 shrink-0" />
-          <div class="flex-1 min-w-0">
-            <p class="font-display font-bold text-sm text-stone-900 truncate">${escapeHTML(item.name)}</p>
-            <p class="text-xs text-stone-500">${escapeHTML(item.variationLabel)} · ${formatPKR(item.price)}</p>
-            <div class="flex items-center gap-2 mt-2">
-              <button type="button" onclick="updateCartQty(${i}, -1)" class="w-7 h-7 rounded-lg bg-stone-100 font-bold text-xs">−</button>
-              <span class="text-xs font-bold">${item.qty}</span>
-              <button type="button" onclick="updateCartQty(${i}, 1)" class="w-7 h-7 rounded-lg bg-stone-100 font-bold text-xs">+</button>
-            </div>
-          </div>
-        </div>`).join("");
-      footer.innerHTML = `
-        <div class="space-y-1 text-xs text-stone-600">
-          <div class="flex justify-between"><span>Subtotal</span><span>${formatPKR(totals.subtotal)}</span></div>
-          ${totals.bulkDiscount > 0 ? `<div class="flex justify-between text-emerald-700 font-semibold"><span>Bulk Discount</span><span>-${formatPKR(totals.bulkDiscount)}</span></div>` : ""}
-          <div class="flex justify-between"><span>Delivery</span><span>${totals.delivery === 0 ? "FREE" : formatPKR(totals.delivery)}</span></div>
-          <div class="flex justify-between text-sm font-bold text-brand-900 pt-1 border-t border-stone-200"><span>Total</span><span>${formatPKR(totals.grandTotal)}</span></div>
-        </div>
-        <button type="button" onclick="goToCheckout()" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Proceed to Checkout</button>`;
-    }
-
-    window.submitOrder = async function (e) {
-      e.preventDefault();
-      if (state.cart.length === 0) return;
-      const form = new FormData(e.target);
-      const fullName = String(form.get("fullName") || "").trim();
-      const phone = String(form.get("phone") || "").trim();
-      const email = String(form.get("email") || "").trim();
-      const city = String(form.get("city") || "").trim();
-      const area = String(form.get("area") || "").trim();
-      const address = String(form.get("address") || "").trim();
-      const notes = String(form.get("notes") || "").trim();
-      if (!fullName || !phone || !city || !area || !address) return;
-
-      const totals = calculateCartTotals();
+      // Deduct purchased quantities from product stock
       const qtyByProduct = {};
       state.cart.forEach((item) => {
         qtyByProduct[item.productId] = (qtyByProduct[item.productId] || 0) + (Number(item.qty) || 1);
@@ -1679,10 +1487,6 @@
       state.cartView = "confirmation";
       saveState();
       sendOrderToGoogleSheet(order);
-      syncStoreToSheet("place_order", { order });
-      if (state.settings?.githubSync?.autoPublishJson && getActiveGitHubToken()) {
-        await publishStoreToRepo();
-      }
       renderProducts();
       updateCartBadge();
       updateAdminBadges();
@@ -1691,10 +1495,16 @@
       showToast("Order placed & stock updated!");
     };
 
+    // Auth & Profile Modal
     window.openAuthOrProfile = function () {
-      if (state.isSuperUser || state.isAdmin) { openAdminPanel(); return; }
+      if (state.isSuperUser || state.isAdmin) {
+        openAdminPanel();
+        return;
+      }
       state.captchaA = Math.floor(2 + Math.random() * 7);
       state.captchaB = Math.floor(2 + Math.random() * 7);
+      state.otpSentCode = "";
+      state.otpVerified = false;
       renderAuthModal();
       const modal = document.getElementById("auth-modal");
       if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
@@ -1717,34 +1527,150 @@
           (u.email && o.customer?.email?.toLowerCase() === u.email.toLowerCase()) ||
           (u.phone && o.customer?.phone === u.phone)
         );
+        const statuses = ["All", "Pending", "Confirmed", "Delivered"];
+        const filtered = state.userOrderFilter === "All" ? myOrders : myOrders.filter((o) => o.status === state.userOrderFilter);
         body.innerHTML = `
           <div class="space-y-4 text-sm">
             <div class="p-4 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between">
-              <div><p class="font-bold text-brand-900">${escapeHTML(u.name)}</p><p class="text-xs text-stone-600">${escapeHTML(u.email)} · ${escapeHTML(u.phone || "")}</p></div>
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-brand-900 text-white flex items-center justify-center text-xl shrink-0">${escapeHTML(u.avatar || "🌿")}</div>
+                <div>
+                  <p class="font-bold text-brand-900">${escapeHTML(u.name)}</p>
+                  <p class="text-xs text-stone-600">${escapeHTML(u.email)} · ${escapeHTML(u.phone || "")}</p>
+                </div>
+              </div>
               <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-semibold text-stone-700">Sign Out</button>
             </div>
-            <div class="space-y-2 max-h-60 overflow-y-auto">
-              ${myOrders.length === 0 ? `<p class="text-xs text-stone-500">No orders yet.</p>` : myOrders.map((o) => `
-                <div class="p-3 rounded-xl border border-stone-200 text-xs flex justify-between"><span><strong>${escapeHTML(o.id)}</strong> · ${escapeHTML(o.status)}</span><span>${formatPKR(o.total)}</span></div>`).join("")}
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+              ${statuses.map((st) => `<button type="button" onclick="state.userOrderFilter='${st}'; renderAuthModal();" class="px-3 py-1 rounded-full text-xs font-semibold ${state.userOrderFilter === st ? "bg-brand-900 text-white" : "bg-stone-100 text-stone-700"}">${st}</button>`).join("")}
+            </div>
+            <div class="space-y-2.5 max-h-64 overflow-y-auto">
+              ${filtered.length === 0 ? `<p class="text-xs text-stone-500">No orders in this filter.</p>` : filtered.map((o) => `
+                <div class="p-3 rounded-xl border border-stone-200 text-xs space-y-1">
+                  <div class="flex justify-between font-bold text-brand-900"><span>${escapeHTML(o.id)}</span><span>${escapeHTML(o.status)}</span></div>
+                  <p class="text-stone-600">${o.date} · Total: ${formatPKR(o.total)}</p>
+                </div>`).join("")}
             </div>
           </div>`;
         return;
       }
 
-      if (title) title.textContent = "Login";
+      if (title) title.textContent = state.authTab === "register" ? "Create Account" : "Login";
       body.innerHTML = `
-        <form onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
-          <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email</label><input type="email" required name="email" placeholder="you@example.com" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
-          <div><label class="text-xs font-semibold text-stone-600 block mb-1">Password</label><input type="password" required name="password" placeholder="••••••••" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
-          <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-3">
-            <span class="text-xs font-bold text-stone-700">CAPTCHA: ${state.captchaA} + ${state.captchaB} = ?</span>
-            <input type="number" required name="captcha" class="w-24 px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg outline-none" />
-          </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Sign In</button>
-        </form>`;
+        <div class="flex gap-2 p-1 rounded-xl bg-stone-100 mb-4">
+          <button type="button" onclick="state.authTab='login'; renderAuthModal();" class="flex-1 py-2 rounded-lg text-xs font-semibold ${state.authTab === "login" ? "bg-white text-brand-900 shadow-xs" : "text-stone-600"}">Login</button>
+          <button type="button" onclick="state.authTab='register'; renderAuthModal();" class="flex-1 py-2 rounded-lg text-xs font-semibold ${state.authTab === "register" ? "bg-white text-brand-900 shadow-xs" : "text-stone-600"}">Create Account</button>
+        </div>
+        ${state.authTab === "login" ? `
+          <form onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email</label><input type="email" required name="email" placeholder="you@example.com" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Password</label><input type="password" required name="password" placeholder="••••••••" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+            <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-3">
+              <span class="text-xs font-bold text-stone-700">CAPTCHA: ${state.captchaA} + ${state.captchaB} = ?</span>
+              <input type="number" required name="captcha" class="w-24 px-3 py-1.5 text-sm bg-white border border-stone-300 rounded-lg outline-none" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Sign In</button>
+          </form>` : `
+          <form onsubmit="handleRegisterSubmit(event)" class="space-y-3 text-sm">
+            <div>
+              <label class="text-xs font-semibold text-stone-600 block mb-1.5">Choose Avatar</label>
+              <input type="hidden" name="avatar" id="reg-avatar-input" value="${escapeHTML(state.selectedAvatar || "🌿")}" />
+              <div id="reg-avatar-picker" class="flex flex-wrap gap-2">
+                ${["🌿", "👨", "👩", "🧑", "🧔", "🧕", "👑", "⭐"].map((av) => `
+                  <button type="button" data-avatar="${av}" onclick="selectRegisterAvatar('${av}')" class="w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition-all ${(state.selectedAvatar || "🌿") === av ? "border-brand-900 bg-brand-50 ring-2 ring-brand-900/20" : "border-stone-200 bg-stone-50 hover:bg-stone-100"}">${av}</button>
+                `).join("")}
+              </div>
+            </div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Name *</label><input required minlength="2" name="name" placeholder="e.g. Muhammad Ali" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+            <div>
+              <label class="text-xs font-semibold text-stone-600 block mb-1">Phone / WhatsApp *</label>
+              <input required id="reg-phone" name="phone" type="tel" inputmode="numeric" maxlength="11" pattern="^03[0-9]{9}$" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,11)" placeholder="e.g. 03001234567" title="Enter an 11-digit Pakistani mobile number starting with 03 (e.g. 03001234567)" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" />
+              <p class="text-[11px] text-stone-400 mt-1">11 digits required (Example: 03001234567)</p>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-stone-600 block mb-1">Email *</label>
+              <input type="email" required id="reg-email" name="email" pattern="^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$" placeholder="e.g. ali@example.com" title="Enter a valid email address (e.g. ali@example.com)" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" />
+            </div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Password *</label><input type="password" required minlength="6" name="password" placeholder="Minimum 6 characters" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-amber-900">OTP Verification</span>
+                <button type="button" onclick="sendDemoOtp()" class="px-2.5 py-1 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-xs font-semibold">Send OTP</button>
+              </div>
+              <p id="reg-otp-hint" class="text-[11px] text-amber-800/90">A 6-digit OTP will be sent to the email address you entered above.</p>
+              <input id="reg-otp-input" name="otp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-1.5 text-sm bg-white border border-amber-300 rounded-lg outline-none" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Verify &amp; Create Account</button>
+          </form>`}`;
     }
 
-    window.handleLoginSubmit = async function (e) {
+    window.selectRegisterAvatar = function (av) {
+      state.selectedAvatar = av;
+      const input = document.getElementById("reg-avatar-input");
+      if (input) input.value = av;
+      document.querySelectorAll("#reg-avatar-picker [data-avatar]").forEach((btn) => {
+        const active = btn.dataset.avatar === av;
+        btn.className = active
+          ? "w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition-all border-brand-900 bg-brand-50 ring-2 ring-brand-900/20"
+          : "w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition-all border-stone-200 bg-stone-50 hover:bg-stone-100";
+      });
+    };
+
+    window.sendDemoOtp = function () {
+      const emailEl = document.getElementById("reg-email");
+      const email = String(emailEl?.value || "").trim();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      if (!emailRegex.test(email)) {
+        emailEl?.focus();
+        return showToast("Please enter a valid email address first.");
+      }
+      state.otpSentCode = String(Math.floor(100000 + Math.random() * 900000));
+      const hint = document.getElementById("reg-otp-hint");
+      if (hint) {
+        hint.innerHTML = `OTP sent to <strong>${escapeHTML(email)}</strong>. Code: <strong class="underline">${state.otpSentCode}</strong>`;
+      }
+      showToast(`OTP for ${email}: ${state.otpSentCode}`);
+    };
+
+    window.handleRegisterSubmit = function (e) {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const phone = String(form.get("phone") || "").trim();
+      const email = String(form.get("email") || "").trim().toLowerCase();
+      const otp = String(form.get("otp") || "").trim();
+      const avatar = String(form.get("avatar") || state.selectedAvatar || "🌿");
+
+      if (!/^03[0-9]{9}$/.test(phone)) {
+        return showToast("Phone must be 11 digits starting with 03 (e.g. 03001234567).");
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        return showToast("Please enter a valid email address (e.g. ali@example.com).");
+      }
+      if (!state.otpSentCode || otp !== state.otpSentCode) {
+        return showToast("Invalid OTP. Click Send OTP first.");
+      }
+      if (state.users.some((u) => u.email.toLowerCase() === email)) {
+        return showToast("Account with this email already exists.");
+      }
+      const user = {
+        id: "usr-" + Date.now(),
+        name: String(form.get("name") || "").trim(),
+        phone,
+        email,
+        avatar,
+        password: String(form.get("password") || ""),
+        active: true
+      };
+      state.users.push(user);
+      state.currentUser = user;
+      saveState();
+      renderHeaderAndFooter();
+      updateAdminBadges();
+      renderAuthModal();
+      showToast("Account created & verified!");
+    };
+
+    window.handleLoginSubmit = function (e) {
       e.preventDefault();
       const form = new FormData(e.target);
       const email = String(form.get("email") || "").trim().toLowerCase();
@@ -1759,27 +1685,51 @@
       }
 
       if (email === state.settings.superUserEmail.toLowerCase() && password === state.settings.superUserPassword) {
-        state.isSuperUser = true; state.isAdmin = true;
-        saveState(); closeAuthModal(); renderHeaderAndFooter(); openAdminPanel();
-        await pullStoreFromRepo(false);
+        state.isSuperUser = true;
+        state.isAdmin = true;
+        saveState();
+        closeAuthModal();
+        renderHeaderAndFooter();
+        openAdminPanel();
         return;
       }
+
       if (email === state.settings.adminEmail.toLowerCase() && password === state.settings.adminPassword) {
-        state.isAdmin = true; state.isSuperUser = false;
-        saveState(); closeAuthModal(); renderHeaderAndFooter(); openAdminPanel();
-        await pullStoreFromRepo(false);
+        state.isAdmin = true;
+        state.isSuperUser = false;
+        saveState();
+        closeAuthModal();
+        renderHeaderAndFooter();
+        openAdminPanel();
         return;
       }
 
       const user = state.users.find((u) => u.email.toLowerCase() === email && u.password === password);
       if (!user) return showToast("Invalid email or password.");
+      if (user.active === false) return showToast("Your account is inactive. Contact support.");
       state.currentUser = user;
-      saveState(); renderHeaderAndFooter(); renderAuthModal();
+      saveState();
+      renderHeaderAndFooter();
+      renderAuthModal();
       showToast("Welcome back, " + user.name + "!");
     };
 
-    window.logoutUser = function () { state.currentUser = null; saveState(); renderHeaderAndFooter(); renderAuthModal(); };
-    window.logoutAdmin = function () { state.isAdmin = false; state.isSuperUser = false; state.sessionToken = ""; saveState(); closeAdminPanel(); renderHeaderAndFooter(); showToast("Logged out of Admin."); };
+    window.logoutUser = function () {
+      state.currentUser = null;
+      saveState();
+      renderHeaderAndFooter();
+      renderAuthModal();
+      showToast("Signed out.");
+    };
+
+    window.logoutAdmin = function () {
+      state.isAdmin = false;
+      state.isSuperUser = false;
+      saveState();
+      closeAdminPanel();
+      renderHeaderAndFooter();
+      showToast("Logged out of Admin.");
+    };
 
     function openAdminPanel() {
       const heading = document.getElementById("admin-panel-heading");
@@ -1808,6 +1758,240 @@
       renderAdminContent();
     };
 
+    window.moveProduct = function (idx, delta) {
+      const target = idx + delta;
+      if (idx < 0 || target < 0 || target >= state.products.length) return;
+      const [moved] = state.products.splice(idx, 1);
+      state.products.splice(target, 0, moved);
+      saveState();
+      renderProducts();
+      renderAdminContent();
+    };
+
+    window.deleteAdminProduct = function (id) {
+      openConfirmModal("Delete this product permanently?", () => {
+        state.products = state.products.filter((p) => p.id !== id);
+        saveState();
+        renderCategoriesUI();
+        renderProducts();
+        renderAdminContent();
+        updateAdminBadges();
+        showToast("Product deleted.");
+      });
+    };
+
+    window.addDraftVariantRow = function () {
+      state.draftProductVariants.push({ label: "", price: 0, originalPrice: "" });
+      renderAdminContent();
+    };
+
+    window.removeDraftVariantRow = function (idx) {
+      if (state.draftProductVariants.length <= 1) return showToast("At least one variant is required.");
+      state.draftProductVariants.splice(idx, 1);
+      renderAdminContent();
+    };
+
+    window.syncDraftVariant = function (idx, field, value) {
+      if (!state.draftProductVariants[idx]) return;
+      state.draftProductVariants[idx][field] = value;
+    };
+
+    window.saveAdminProduct = function (e) {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const name = String(form.get("name") || "").trim();
+      const category = String(form.get("category") || state.categories[0]?.name || "Herbal Oil").trim();
+      const image = String(form.get("image") || "").trim() || "https://placehold.co/600x800/064e3b/fde68a?text=AR+Product";
+      const description = String(form.get("description") || "").trim();
+      const bulkMinUnits = Math.max(0, Number(form.get("bulkMinUnits")) || 0);
+      const bulkDiscountAmount = Math.max(0, Number(form.get("bulkDiscountAmount")) || 0);
+      const stock = Math.max(0, Math.floor(Number(form.get("stock")) || 0));
+      if (!name) return;
+
+      const cleanedVariants = (state.draftProductVariants || [])
+        .map((v) => {
+          const price = Number(v.price) || 0;
+          const orig = Number(v.originalPrice) || 0;
+          return {
+            label: String(v.label || "Standard").trim() || "Standard",
+            price,
+            ...(orig > price ? { originalPrice: orig } : {})
+          };
+        })
+        .filter((v) => v.price > 0);
+
+      const variations = cleanedVariants.length ? cleanedVariants : [{ label: "Standard", price: 500 }];
+
+      if (state.editingProductId) {
+        const existing = state.products.find((p) => p.id === state.editingProductId);
+        if (existing) {
+          existing.name = name;
+          existing.category = category;
+          existing.image = image;
+          existing.stock = stock;
+          existing.description = description;
+          existing.bulkMinUnits = bulkMinUnits;
+          existing.bulkDiscountAmount = bulkDiscountAmount;
+          existing.variations = variations;
+        }
+        state.editingProductId = null;
+        state.draftProductVariants = [];
+        showToast("Product updated.");
+      } else {
+        state.products.unshift({
+          id: "prod-" + Date.now(),
+          name,
+          category,
+          image,
+          stock,
+          description,
+          bulkMinUnits,
+          bulkDiscountAmount,
+          variations
+        });
+        state.draftProductVariants = [];
+        showToast("Product added.");
+      }
+      saveState();
+      renderCategoriesUI();
+      renderProducts();
+      renderAdminContent();
+    };
+
+    window.saveAdminCategory = function (e) {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const name = String(form.get("name") || "").trim();
+      const subtitle = String(form.get("subtitle") || "").trim();
+      const icon = String(form.get("icon") || "🌿").trim() || "🌿";
+      const image = String(form.get("image") || "").trim();
+      if (!name) return;
+
+      if (state.editingCategoryId) {
+        const cat = state.categories.find((c) => c.id === state.editingCategoryId);
+        if (cat) {
+          const oldName = String(cat.name || "").trim().toLowerCase();
+          cat.name = name;
+          cat.subtitle = subtitle;
+          cat.icon = icon;
+          cat.image = image;
+          // Update existing products that had the old category name (or "species" alias)
+          state.products.forEach((p) => {
+            const pCat = String(p.category || "").trim().toLowerCase();
+            if (pCat === oldName || (cat.id === "cat-spices" && pCat === "species")) {
+              p.category = name;
+            }
+          });
+        }
+        state.editingCategoryId = null;
+        showToast("Category & linked products updated.");
+      } else {
+        state.categories.push({ id: "cat-" + Date.now(), name, subtitle, icon, image });
+        showToast("Category added.");
+      }
+      saveState();
+      renderCategoriesUI();
+      updateAdminBadges();
+      renderAdminContent();
+    };
+
+    window.updateOrderStatus = function (orderId, status) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (ord) { ord.status = status; saveState(); renderAdminContent(); showToast(`Order ${orderId} → ${status}`); }
+    };
+
+    window.printOrderSlip = function (orderId) {
+      const o = state.orders.find((ord) => ord.id === orderId);
+      if (!o) return;
+      const itemsHtml = (o.items || []).map((item) => `
+        <tr>
+          <td style="padding:6px 4px;border-bottom:1px dashed #ccc;">${escapeHTML(item.name)} (${escapeHTML(item.variationLabel || "Standard")})</td>
+          <td style="padding:6px 4px;border-bottom:1px dashed #ccc;text-align:center;">${Number(item.qty) || 1}</td>
+          <td style="padding:6px 4px;border-bottom:1px dashed #ccc;text-align:right;">${formatPKR((Number(item.price) || 0) * (Number(item.qty) || 1))}</td>
+        </tr>`).join("");
+      const giftsHtml = (o.freeGifts || []).map((g) => `
+        <tr>
+          <td style="padding:4px;border-bottom:1px dashed #ccc;">FREE: ${escapeHTML(g.productName)}</td>
+          <td style="padding:4px;border-bottom:1px dashed #ccc;text-align:center;">${Number(g.qty) || 1}</td>
+          <td style="padding:4px;border-bottom:1px dashed #ccc;text-align:right;">Rs. 0</td>
+        </tr>`).join("");
+      const slipHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <title>Dispatch Slip - ${escapeHTML(o.id)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #111; margin: 20px; }
+    .slip { max-width: 380px; margin: 0 auto; border: 1.5px solid #111; padding: 16px; border-radius: 8px; }
+    .header { text-align: center; border-bottom: 1.5px solid #111; padding-bottom: 10px; margin-bottom: 12px; }
+    .header h2 { margin: 0 0 4px; font-size: 20px; }
+    .meta, .addr { font-size: 12px; line-height: 1.5; margin-bottom: 10px; }
+    .addr { padding: 8px; background: #f6f6f6; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+    th { text-align: left; border-bottom: 1px solid #111; padding: 6px 4px; }
+    .totals { font-size: 12px; border-top: 1px solid #111; padding-top: 8px; line-height: 1.6; }
+    .grand { font-size: 15px; font-weight: bold; }
+    @media print { body { margin: 0; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="slip">
+    <div class="header">
+      <h2>${escapeHTML(state.settings.brandName)}</h2>
+      <div style="font-size:11px;">WhatsApp: +${escapeHTML(state.settings.whatsapp)}</div>
+      <div style="font-size:11px;">${escapeHTML(state.settings.address)}</div>
+    </div>
+    <div class="meta">
+      <strong>Order ID:</strong> ${escapeHTML(o.id)}<br/>
+      <strong>Date:</strong> ${escapeHTML(o.date || "")}<br/>
+      <strong>Status:</strong> ${escapeHTML(o.status || "Pending")}
+    </div>
+    <div class="addr">
+      <strong>Deliver To:</strong><br/>
+      ${escapeHTML(o.customer?.fullName || "")}<br/>
+      Phone: ${escapeHTML(o.customer?.phone || "")}<br/>
+      ${escapeHTML(o.customer?.address || "")}<br/>
+      ${escapeHTML(o.customer?.area || "")}, ${escapeHTML(o.customer?.city || "")}
+      ${o.customer?.notes ? `<br/><em>Note: ${escapeHTML(o.customer.notes)}</em>` : ""}
+    </div>
+    <table>
+      <thead>
+        <tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Total</th></tr>
+      </thead>
+      <tbody>${itemsHtml}${giftsHtml}</tbody>
+    </table>
+    <div class="totals">
+      <div>Subtotal: <span style="float:right;">${formatPKR(o.subtotal)}</span></div>
+      ${Number(o.bulkDiscount) > 0 ? `<div>Bulk Discount: <span style="float:right;">-${formatPKR(o.bulkDiscount)}</span></div>` : ""}
+      <div>Delivery: <span style="float:right;">${Number(o.delivery) === 0 ? "FREE" : formatPKR(o.delivery)}</span></div>
+      <div class="grand">COD Total: <span style="float:right;">${formatPKR(o.total)}</span></div>
+    </div>
+    <div style="text-align:center;font-size:11px;margin-top:14px;border-top:1px dashed #999;padding-top:8px;">
+      Thank you for shopping with ${escapeHTML(state.settings.brandName)}!
+    </div>
+    <div class="no-print" style="text-align:center;margin-top:12px;">
+      <button onclick="window.print()" style="padding:8px 16px;background:#064e3b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;">Print Slip</button>
+    </div>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
+</body>
+</html>`;
+      const win = window.open("", "_blank", "width=460,height=680");
+      if (!win) return showToast("Please allow popups to print the slip.");
+      win.document.open();
+      win.document.write(slipHtml);
+      win.document.close();
+    };
+
+    window.moderateReview = function (id, status) {
+      const rev = state.reviews.find((r) => r.id === id);
+      if (rev) { rev.status = status; saveState(); renderReviewsSection(); updateAdminBadges(); renderAdminContent(); showToast(`Review ${status}.`); }
+    };
+
+    window.toggleUserActive = function (userId) {
+      const u = state.users.find((item) => item.id === userId);
+      if (u) { u.active = u.active === false ? true : false; saveState(); renderAdminContent(); showToast(`User ${u.active ? "activated" : "deactivated"}.`); }
+    };
+
     window.saveAdminSettings = function (e) {
       e.preventDefault();
       const form = new FormData(e.target);
@@ -1819,21 +2003,25 @@
       state.settings.address = String(form.get("address") || "").trim();
       state.settings.deliveryCharges = Number(form.get("deliveryCharges")) || 0;
       state.settings.freeDeliveryThreshold = Number(form.get("freeDeliveryThreshold")) || 0;
-      state.settings.sheetWebhookUrl = String(form.get("sheetWebhookUrl") || "").trim();
-
-      const sessionOnly = form.get("ghSessionOnlyToken") === "on";
-      const enteredToken = String(form.get("ghToken") || "").trim();
-      if (enteredToken) state.sessionToken = enteredToken;
-
+      state.settings.emailOtp = {
+        publicKey: String(form.get("emailjsPublicKey") || "").trim(),
+        serviceId: String(form.get("emailjsServiceId") || "").trim(),
+        templateId: String(form.get("emailjsTemplateId") || "").trim(),
+        otpWebhookUrl: String(form.get("otpWebhookUrl") || "").trim()
+      };
       state.settings.githubSync = {
         enabled: form.get("ghSyncEnabled") === "on",
         owner: String(form.get("ghOwner") || "ahmedhalvi").trim(),
         repo: String(form.get("ghRepo") || "arproducts").trim(),
         branch: String(form.get("ghBranch") || "main").trim() || "main",
-        sessionOnlyToken: sessionOnly,
-        autoPublishJson: form.get("ghAutoPublishJson") === "on",
-        token: sessionOnly ? "" : (enteredToken || state.sessionToken || state.settings.githubSync?.token || "")
+        token: String(form.get("ghToken") || "").trim()
       };
+      state.settings.aboutEyebrow = String(form.get("aboutEyebrow") || "Why Choose Us").trim();
+      state.settings.aboutHeading = String(form.get("aboutHeading") || "Crafted With Tradition & Care").trim();
+      state.settings.aboutCards = [0, 1, 2].map((i) => ({
+        title: String(form.get(`aboutTitle${i}`) || "").trim(),
+        description: String(form.get(`aboutDesc${i}`) || "").trim()
+      }));
       state.settings.social = {
         facebook: { enabled: form.get("fbEnabled") === "on", url: String(form.get("fbUrl") || "").trim() },
         instagram: { enabled: form.get("igEnabled") === "on", url: String(form.get("igUrl") || "").trim() },
@@ -1841,29 +2029,50 @@
       };
       saveState();
       renderHeaderAndFooter();
-      syncStoreToSheet("save_settings");
-      showToast(sessionOnly ? "Settings saved (token kept in memory only)." : "Settings saved.");
+      renderCartDrawer();
+      showToast("Settings saved.");
     };
 
     async function uploadImageToGitHubAssets(dataUrl, fileName, folder = "assets") {
       const gh = state.settings?.githubSync || {};
-      const token = getActiveGitHubToken();
-      if (!gh.enabled || !token || !gh.owner || !gh.repo) return null;
+      if (!gh.enabled || !gh.token || !gh.owner || !gh.repo) return null;
 
-      const cleanName = String(fileName || "image.jpg").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+      const cleanName = String(fileName || "image.jpg")
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
       const baseName = cleanName.replace(/\.[a-z0-9]+$/i, "") || "upload";
       const path = `${folder}/${baseName}-${Date.now()}.jpg`;
       const base64Content = String(dataUrl).split(",")[1] || "";
       if (!base64Content) return null;
 
       const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${path}`;
-      const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
+      const headers = {
+        Authorization: `Bearer ${gh.token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+
+      let sha = "";
+      try {
+        const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(gh.branch || "main")}`, { headers });
+        if (checkRes.ok) {
+          const existing = await checkRes.json();
+          sha = existing.sha || "";
+        }
+      } catch (_) {}
 
       const res = await fetch(apiUrl, {
         method: "PUT",
         headers,
-        body: JSON.stringify({ message: `Upload ${path} via AR Products Admin`, content: base64Content, branch: gh.branch || "main" })
+        body: JSON.stringify({
+          message: `Upload ${path} via AR Products Admin`,
+          content: base64Content,
+          branch: gh.branch || "main",
+          ...(sha ? { sha } : {})
+        })
       });
+
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.message || `GitHub upload failed (${res.status})`);
@@ -1889,36 +2098,194 @@
           canvas.getContext("2d").drawImage(img, 0, 0, w, h);
           const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
           const target = document.getElementById(targetInputId);
+
           try {
             showToast("Uploading to GitHub assets/...");
             const assetPath = await uploadImageToGitHubAssets(compressedDataUrl, file.name, "assets");
             if (assetPath) {
               if (target) target.value = assetPath;
-              if (targetInputId === "admin-logo-input") { state.settings.logoUrl = assetPath; saveState(); renderHeaderAndFooter(); }
-              showToast(`Uploaded to ${assetPath}!`);
+              if (targetInputId === "admin-logo-input") {
+                state.settings.logoUrl = assetPath;
+                saveState();
+                renderHeaderAndFooter();
+              }
+              showToast(`Uploaded to ${assetPath}! GitHub Pages build may take 1-2 mins.`);
               return;
             }
           } catch (err) {
-            showToast(`GitHub upload failed: ${err.message}`);
+            showToast(`GitHub upload failed: ${err.message}. Using local preview.`);
           }
+
           if (target) target.value = compressedDataUrl;
+          showToast("Image ready (local preview).");
         };
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     };
 
+    function attachProductDragAndDrop(container) {
+      let draggedIdx = null;
+      const rows = container.querySelectorAll("[data-prod-idx]");
+      rows.forEach((row) => {
+        row.setAttribute("draggable", "true");
+        row.addEventListener("dragstart", () => {
+          draggedIdx = Number(row.dataset.prodIdx);
+          row.classList.add("opacity-50");
+        });
+        row.addEventListener("dragend", () => {
+          row.classList.remove("opacity-50");
+          rows.forEach((r) => r.classList.remove("drag-over"));
+        });
+        row.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          row.classList.add("drag-over");
+        });
+        row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+        row.addEventListener("drop", (e) => {
+          e.preventDefault();
+          row.classList.remove("drag-over");
+          const targetIdx = Number(row.dataset.prodIdx);
+          if (draggedIdx === null || draggedIdx === targetIdx) return;
+          const [moved] = state.products.splice(draggedIdx, 1);
+          state.products.splice(targetIdx, 0, moved);
+          saveState();
+          renderProducts();
+          renderAdminContent();
+          showToast("Product sequence updated.");
+        });
+      });
+    }
+
     function renderAdminContent() {
       const container = document.getElementById("admin-content");
       if (!container) return;
 
-      if (state.adminTab === "settings") {
+      if (state.adminTab === "categories") {
+        const editing = state.categories.find((c) => c.id === state.editingCategoryId);
+        const emojis = ["💧", "🌶️", "🫙", "❄️", "🍯", "🌿", "🧄", "🥜", "🍵", "🥖"];
+        container.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onsubmit="saveAdminCategory(event)" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-stone-200 space-y-3 h-fit">
+              <h3 class="font-display text-lg font-bold text-brand-900">${editing ? "Edit Category" : "Add Category"}</h3>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Name *</label><input required name="name" value="${escapeHTML(editing?.name || "")}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Subtitle</label><input name="subtitle" value="${escapeHTML(editing?.subtitle || "")}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div>
+                <label class="text-xs font-semibold text-stone-600 block mb-1">Emoji</label>
+                <input id="cat-icon-input" name="icon" value="${escapeHTML(editing?.icon || "🌿")}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none mb-2" />
+                <div class="flex flex-wrap gap-1.5">${emojis.map((em) => `<button type="button" onclick="document.getElementById('cat-icon-input').value='${em}'" class="px-2 py-1 rounded bg-stone-100 hover:bg-brand-50 text-sm">${em}</button>`).join("")}</div>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-stone-600 block mb-1">Image URL / Upload</label>
+                <div class="flex gap-2">
+                  <input id="admin-cat-img" name="image" value="${escapeHTML(editing?.image || "")}" class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" />
+                  <label class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold cursor-pointer">Upload<input type="file" accept="image/*" class="hidden" onchange="handleAdminImageUpload(this,'admin-cat-img')" /></label>
+                </div>
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Category</button>
+                ${editing ? `<button type="button" onclick="state.editingCategoryId=null; renderAdminContent();" class="px-4 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-semibold">Cancel</button>` : ""}
+              </div>
+            </form>
+            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-stone-200 space-y-2.5">
+              ${state.categories.map((c) => `
+                <div class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3"><span class="text-2xl">${escapeHTML(c.icon || "🌿")}</span><div><p class="font-semibold text-sm text-stone-900">${escapeHTML(c.name)}</p><p class="text-xs text-stone-500">${escapeHTML(c.subtitle || "")}</p></div></div>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="state.editingCategoryId='${c.id}'; renderAdminContent();" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 text-xs font-semibold">Edit</button>
+                    <button type="button" onclick="deleteAdminCategory('${c.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">Delete</button>
+                  </div>
+                </div>`).join("")}
+            </div>
+          </div>`;
+      } else if (state.adminTab === "orders") {
+        container.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
+            <h3 class="font-display text-lg font-bold text-brand-900">Customer Orders</h3>
+            ${state.orders.length === 0 ? `<p class="text-sm text-stone-500">No orders placed yet.</p>` : state.orders.map((o) => `
+              <div class="p-4 rounded-xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <p class="font-bold text-sm text-brand-900">${escapeHTML(o.id)} — ${formatPKR(o.total)}</p>
+                  <p class="text-stone-600">${escapeHTML(o.customer?.fullName || "")} (${escapeHTML(o.customer?.phone || "")}) · ${escapeHTML(o.customer?.city || "")}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="printOrderSlip('${o.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-semibold">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    Print Slip
+                  </button>
+                  <select onchange="updateOrderStatus('${o.id}', this.value)" class="px-3 py-1.5 rounded-lg border border-stone-300 bg-white font-semibold">
+                    ${["Pending", "Confirmed", "Delivered"].map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
+                  </select>
+                </div>
+              </div>`).join("")}
+          </div>`;
+      } else if (state.adminTab === "promotions") {
+        const opts = state.products.map((p) => `<option value="${p.id}">${escapeHTML(p.name)}</option>`).join("");
+        container.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onsubmit="saveAdminPromotion(event)" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-stone-200 space-y-3 h-fit">
+              <h3 class="font-display text-lg font-bold text-brand-900">Add Buy X Get Y Free</h3>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Offer Title</label><input required name="title" placeholder="Buy 2 Oils Get 1 Masala Free" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-xs font-semibold text-stone-600 block mb-1">Buy Product</label><select name="buyProductId" class="w-full px-2 py-2 text-xs border border-stone-300 rounded-xl bg-white">${opts}</select></div>
+                <div><label class="text-xs font-semibold text-stone-600 block mb-1">Buy Qty</label><input type="number" min="1" name="buyQty" value="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Product</label><select name="freeProductId" class="w-full px-2 py-2 text-xs border border-stone-300 rounded-xl bg-white">${opts}</select></div>
+                <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Qty</label><input type="number" min="1" name="freeQty" value="1" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Promotion</button>
+            </form>
+            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-stone-200 space-y-2.5">
+              ${state.promotions.length === 0 ? `<p class="text-sm text-stone-500">No promotions configured.</p>` : state.promotions.map((pr) => `
+                <div class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3 text-xs">
+                  <div><p class="font-bold text-stone-900">${escapeHTML(pr.title)}</p><p class="text-stone-500">Buy ${pr.buyQty} → Free ${pr.freeQty}</p></div>
+                  <button type="button" onclick="deletePromotion('${pr.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-semibold">Delete</button>
+                </div>`).join("")}
+            </div>
+          </div>`;
+      } else if (state.adminTab === "reviews") {
+        container.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
+            <h3 class="font-display text-lg font-bold text-brand-900">Moderate Customer Reviews</h3>
+            ${state.reviews.map((r) => `
+              <div class="p-4 rounded-xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <p class="font-bold text-stone-900">${escapeHTML(r.name)} · ${"★".repeat(r.rating || 5)} <span class="px-2 py-0.5 rounded-full bg-stone-100">${escapeHTML(r.status)}</span></p>
+                  <p class="text-stone-600 mt-1">${escapeHTML(r.comment)}</p>
+                </div>
+                <div class="flex gap-1.5 shrink-0">
+                  <button type="button" onclick="moderateReview('${r.id}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold">Approve</button>
+                  <button type="button" onclick="moderateReview('${r.id}','hidden')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-semibold">Hide</button>
+                  <button type="button" onclick="deleteReview('${r.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-semibold">Delete</button>
+                </div>
+              </div>`).join("")}
+          </div>`;
+      } else if (state.adminTab === "users") {
+        const visibleUsers = state.isSuperUser
+          ? state.users
+          : state.users.filter((u) => u.role !== "superuser" && u.email !== state.settings.superUserEmail);
+        container.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
+            <h3 class="font-display text-lg font-bold text-brand-900">User Accounts</h3>
+            ${visibleUsers.length === 0 ? `<p class="text-sm text-stone-500">No user accounts found.</p>` : visibleUsers.map((u) => `
+              <div class="p-3 rounded-xl border border-stone-200 flex items-center justify-between text-xs">
+                <div>
+                  <p class="font-bold text-stone-900">${escapeHTML(u.name)} ${u.role ? `<span class="ml-1.5 px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 uppercase text-[10px]">${escapeHTML(u.role)}</span>` : `<span class="ml-1.5 px-2 py-0.5 rounded-full bg-brand-50 text-brand-900 text-[10px]">customer</span>`}</p>
+                  <p class="text-stone-500">${escapeHTML(u.email)} ${u.phone ? `· ${escapeHTML(u.phone)}` : ""}</p>
+                </div>
+                ${u.role === "superuser" ? `<span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold">Protected</span>` : `
+                  <button type="button" onclick="toggleUserActive('${u.id}')" class="px-3 py-1 rounded-lg font-semibold ${u.active === false ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}">${u.active === false ? "Inactive" : "Active"}</button>
+                `}
+              </div>`).join("")}
+          </div>`;
+      } else if (state.adminTab === "settings") {
         const s = state.settings;
+        const ac = s.aboutCards || [];
         const soc = s.social || {};
-        const currentTokenValue = state.sessionToken || s.githubSync?.token || "";
         container.innerHTML = `
           <form onsubmit="saveAdminSettings(event)" class="bg-white p-5 rounded-2xl border border-stone-200 space-y-4">
-            <h3 class="font-display text-lg font-bold text-brand-900">Store Settings, Cross-Device Repo Sync &amp; Social</h3>
+            <h3 class="font-display text-lg font-bold text-brand-900">Store Settings &amp; Social</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">Brand Name</label><input name="brandName" value="${escapeHTML(s.brandName)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
               <div>
@@ -1934,43 +2301,98 @@
               <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Hero Subtitle</label><textarea name="heroSubtitle" rows="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none">${escapeHTML(s.heroSubtitle)}</textarea></div>
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">Delivery Charges (Rs.)</label><input type="number" name="deliveryCharges" value="${s.deliveryCharges}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Delivery Threshold (Rs.)</label><input type="number" name="freeDeliveryThreshold" value="${s.freeDeliveryThreshold}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Google Apps Script Web App URL (Read/Write Store &amp; Orders)</label><input name="sheetWebhookUrl" value="${escapeHTML(s.sheetWebhookUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
             </div>
             <div class="pt-3 border-t border-stone-200 space-y-2.5">
-              <div class="flex flex-wrap gap-4">
-                <label class="flex items-center gap-2 text-xs font-bold text-brand-900">
-                  <input type="checkbox" name="ghSyncEnabled" ${s.githubSync?.enabled ? "checked" : ""} />
-                  Auto-Upload Images to GitHub assets/
-                </label>
-                <label class="flex items-center gap-2 text-xs font-bold text-brand-900">
-                  <input type="checkbox" name="ghAutoPublishJson" ${s.githubSync?.autoPublishJson !== false ? "checked" : ""} />
-                  Auto-Publish data/store.json on Order Stock Change
-                </label>
-                <label class="flex items-center gap-2 text-xs font-bold text-amber-900">
-                  <input type="checkbox" name="ghSessionOnlyToken" ${s.githubSync?.sessionOnlyToken !== false ? "checked" : ""} />
-                  Session-Only Token (Recommended for shared/other PCs)
-                </label>
-              </div>
+              <label class="flex items-center gap-2 text-xs font-bold text-brand-900">
+                <input type="checkbox" name="ghSyncEnabled" ${s.githubSync?.enabled ? "checked" : ""} />
+                Auto-Upload Images to GitHub assets/ Folder
+              </label>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input name="ghOwner" value="${escapeHTML(s.githubSync?.owner || "ahmedhalvi")}" placeholder="Owner" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
-                <input name="ghRepo" value="${escapeHTML(s.githubSync?.repo || "arproducts")}" placeholder="Repo" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
-                <input name="ghBranch" value="${escapeHTML(s.githubSync?.branch || "main")}" placeholder="Branch" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+                <input name="ghOwner" value="${escapeHTML(s.githubSync?.owner || "ahmedhalvi")}" placeholder="Owner (ahmedhalvi)" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+                <input name="ghRepo" value="${escapeHTML(s.githubSync?.repo || "arproducts")}" placeholder="Repo (arproducts)" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+                <input name="ghBranch" value="${escapeHTML(s.githubSync?.branch || "main")}" placeholder="Branch (main)" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
               </div>
-              <input type="password" name="ghToken" value="${escapeHTML(currentTokenValue)}" placeholder="GitHub Fine-Grained Token (Contents: Read & Write)" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+              <input type="password" name="ghToken" value="${escapeHTML(s.githubSync?.token || "")}" placeholder="GitHub Fine-Grained Token (Contents: Read & Write on arproducts)" class="w-full px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+            </div>
+            <div class="pt-3 border-t border-stone-200 space-y-2.5">
+              ${[0, 1, 2].map((i) => `
+                <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5">
+                  <input name="aboutTitle${i}" value="${escapeHTML(ac[i]?.title || "")}" placeholder="Card Title" class="w-full px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg bg-white" />
+                  <textarea name="aboutDesc${i}" rows="2" placeholder="Card Description" class="w-full px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg bg-white">${escapeHTML(ac[i]?.description || "")}</textarea>
+                </div>`).join("")}
             </div>
             <div class="pt-3 border-t border-stone-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <label class="p-3 rounded-xl border border-stone-200 space-y-1.5"><span class="flex items-center gap-1.5 font-semibold"><input type="checkbox" name="fbEnabled" ${soc.facebook?.enabled ? "checked" : ""} /> Facebook</span><input name="fbUrl" value="${escapeHTML(soc.facebook?.url || "")}" class="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg" /></label>
               <label class="p-3 rounded-xl border border-stone-200 space-y-1.5"><span class="flex items-center gap-1.5 font-semibold"><input type="checkbox" name="igEnabled" ${soc.instagram?.enabled ? "checked" : ""} /> Instagram</span><input name="igUrl" value="${escapeHTML(soc.instagram?.url || "")}" class="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg" /></label>
               <label class="p-3 rounded-xl border border-stone-200 space-y-1.5"><span class="flex items-center gap-1.5 font-semibold"><input type="checkbox" name="ttEnabled" ${soc.tiktok?.enabled ? "checked" : ""} /> TikTok</span><input name="ttUrl" value="${escapeHTML(soc.tiktok?.url || "")}" class="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg" /></label>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Save Settings</button>
-              <button type="button" onclick="syncStoreToSheet('save_store').then(() => showToast('Synced to Google Sheet.'))" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Sync to Sheet</button>
-              <button type="button" onclick="publishStoreToRepo()" class="px-5 py-2.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white text-sm font-semibold">Publish data/store.json Now</button>
-            </div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Save Settings</button>
           </form>`;
       } else {
-        container.innerHTML = `<div class="bg-white p-5 rounded-2xl border border-stone-200 text-sm text-stone-600">Use <strong>Publish JSON</strong> in the top bar after edits to share catalog, categories, stock, and approved reviews across all devices via <code>data/store.json</code>.</div>`;
+        const editing = state.products.find((p) => p.id === state.editingProductId);
+        if (!state.draftProductVariants.length) {
+          state.draftProductVariants = editing?.variations?.length
+            ? editing.variations.map((v) => ({ label: v.label || "", price: v.price || 0, originalPrice: v.originalPrice || "" }))
+            : [{ label: "100g", price: 300, originalPrice: "" }, { label: "250g", price: 650, originalPrice: "" }];
+        }
+        const catOpts = state.categories.map((c) => `<option value="${escapeHTML(c.name)}" ${editing?.category === c.name ? "selected" : ""}>${escapeHTML(c.name)}</option>`).join("");
+        container.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onsubmit="saveAdminProduct(event)" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-stone-200 space-y-3 h-fit">
+              <h3 class="font-display text-lg font-bold text-brand-900">${editing ? "Edit Product" : "Add Product"}</h3>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Name *</label><input required name="name" value="${escapeHTML(editing?.name || "")}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Category</label><select name="category" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl bg-white">${catOpts}</select></div>
+              <div>
+                <label class="text-xs font-semibold text-stone-600 block mb-1">Image URL / Upload</label>
+                <div class="flex gap-2">
+                  <input id="admin-prod-img" name="image" value="${escapeHTML(editing?.image || "")}" class="flex-1 px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" />
+                  <label class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold cursor-pointer">Upload<input type="file" accept="image/*" class="hidden" onchange="handleAdminImageUpload(this,'admin-prod-img')" /></label>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-bold text-brand-900">Size / Weight Variants</label>
+                  <button type="button" onclick="addDraftVariantRow()" class="px-2.5 py-1 rounded-lg bg-brand-900 text-white text-[11px] font-semibold">+ Add Variant</button>
+                </div>
+                ${state.draftProductVariants.map((v, i) => `
+                  <div class="grid grid-cols-12 gap-1.5 items-center">
+                    <input value="${escapeHTML(v.label)}" oninput="syncDraftVariant(${i},'label',this.value)" placeholder="e.g. 250g" class="col-span-4 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg outline-none" />
+                    <input type="number" value="${v.price || ""}" oninput="syncDraftVariant(${i},'price',this.value)" placeholder="Price" class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg outline-none" />
+                    <input type="number" value="${v.originalPrice || ""}" oninput="syncDraftVariant(${i},'originalPrice',this.value)" placeholder="Orig." class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg outline-none" />
+                    <button type="button" onclick="removeDraftVariantRow(${i})" class="col-span-2 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold">×</button>
+                  </div>`).join("")}
+              </div>
+              <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                <div><label class="text-xs font-semibold text-amber-950 block mb-1">Stock Qty</label><input type="number" min="0" name="stock" value="${editing?.stock ?? 20}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
+                <div><label class="text-xs font-semibold text-amber-950 block mb-1">Bulk Min Units</label><input type="number" min="0" name="bulkMinUnits" value="${editing?.bulkMinUnits ?? 0}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
+                <div><label class="text-xs font-semibold text-amber-950 block mb-1">Bulk Discount (Rs.)</label><input type="number" min="0" name="bulkDiscountAmount" value="${editing?.bulkDiscountAmount ?? 0}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
+              </div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Description</label><textarea name="description" rows="3" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none">${escapeHTML(editing?.description || "")}</textarea></div>
+              <div class="flex gap-2 pt-1">
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Product</button>
+                ${editing ? `<button type="button" onclick="state.editingProductId=null; state.draftProductVariants=[]; renderAdminContent();" class="px-4 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-semibold">Cancel</button>` : ""}
+              </div>
+            </form>
+            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-stone-200 space-y-2.5">
+              <div class="space-y-2.5">
+                ${state.products.map((p, idx) => `
+                  <div data-prod-idx="${idx}" class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3 cursor-grab">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-12 h-12 rounded-lg object-cover bg-stone-100 shrink-0" onerror="this.onerror=null;this.src='https://placehold.co/120x120/064e3b/fde68a?text=AR';" />
+                      <div class="min-w-0"><p class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(p.name)}</p><p class="text-xs text-stone-500">${escapeHTML(p.category)} · <span class="${(Number(p.stock) || 0) <= 0 ? "text-red-600 font-bold" : "text-emerald-700 font-semibold"}">Stock: ${Number(p.stock) || 0}</span> · ${(p.variations || []).length} variants · ${formatPKR(p.variations?.[0]?.price || 0)}</p></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="moveProduct(${idx}, -1)" class="px-2 py-1 rounded bg-stone-100 text-xs font-bold">↑</button>
+                      <button type="button" onclick="moveProduct(${idx}, 1)" class="px-2 py-1 rounded bg-stone-100 text-xs font-bold">↓</button>
+                      <button type="button" onclick="state.editingProductId='${p.id}'; state.draftProductVariants=[]; renderAdminContent();" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 text-xs font-semibold">Edit</button>
+                      <button type="button" onclick="deleteAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">Delete</button>
+                    </div>
+                  </div>`).join("")}
+              </div>
+              <p class="text-[11px] text-stone-400 mt-2">Tip: Drag and drop product rows to reorder their placement.</p>
+            </div>
+          </div>`;
+        attachProductDragAndDrop(container);
       }
       lucide.createIcons();
     }
@@ -1983,6 +2405,7 @@
       const totalEl = document.getElementById("reviews-total-count");
       if (!list) return;
       const approved = state.reviews.filter((r) => r.status === "approved");
+
       if (avgScoreEl && avgStarsEl && totalEl) {
         if (approved.length > 0) {
           const avg = (approved.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / approved.length).toFixed(1);
@@ -1991,38 +2414,62 @@
           avgStarsEl.textContent = "★".repeat(rounded) + "☆".repeat(5 - rounded);
           totalEl.textContent = `${approved.length} ${approved.length === 1 ? "Review" : "Reviews"}`;
         } else {
-          avgScoreEl.textContent = "5.0"; avgStarsEl.textContent = "★★★★★"; totalEl.textContent = "0 Reviews";
+          avgScoreEl.textContent = "5.0";
+          avgStarsEl.textContent = "★★★★★";
+          totalEl.textContent = "0 Reviews";
         }
       }
+
       if (breakdownEl) {
-        const counts = [5, 4, 3, 2, 1].map((star) => ({ star, count: approved.filter((r) => (Number(r.rating) || 5) === star).length }));
+        const counts = [5, 4, 3, 2, 1].map((star) => ({
+          star,
+          count: approved.filter((r) => (Number(r.rating) || 5) === star).length
+        }));
         const maxCount = Math.max(1, ...counts.map((c) => c.count));
         breakdownEl.innerHTML = counts.map(({ star, count }) => {
           const pct = approved.length ? Math.round((count / maxCount) * 100) : (star === 5 ? 100 : 0);
-          return `<div class="flex items-center gap-1.5"><span class="w-6 text-right font-semibold text-stone-600">${star}★</span><div class="w-16 h-1.5 rounded-full bg-stone-100 overflow-hidden"><div class="h-full rounded-full bg-accent-500" style="width:${pct}%"></div></div><span class="w-3 text-stone-400">${count}</span></div>`;
+          return `
+            <div class="flex items-center gap-1.5">
+              <span class="w-6 text-right font-semibold text-stone-600">${star}★</span>
+              <div class="w-16 h-1.5 rounded-full bg-stone-100 overflow-hidden">
+                <div class="h-full rounded-full bg-accent-500" style="width:${pct}%"></div>
+              </div>
+              <span class="w-3 text-stone-400">${count}</span>
+            </div>
+          `;
         }).join("");
       }
+
       if (approved.length === 0) {
-        list.innerHTML = `<div class="sm:col-span-2 p-8 rounded-3xl bg-white border border-stone-200/80 text-center text-sm text-stone-500">No published reviews yet.</div>`;
+        list.innerHTML = `<div class="sm:col-span-2 p-8 rounded-3xl bg-white border border-stone-200/80 text-center text-sm text-stone-500">No published reviews yet. Be the first to share your feedback!</div>`;
         return;
       }
       list.innerHTML = approved.map((r) => {
         const stars = Math.max(1, Math.min(5, Number(r.rating) || 5));
         const displayName = r.name || "Anonymous";
         const initials = displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "AR";
+        const spanClass = approved.length === 1 ? "sm:col-span-2" : "";
         return `
-          <article class="h-full p-5 rounded-2xl bg-white border border-stone-200/90 flex flex-col justify-between gap-3">
+          <article class="${spanClass} h-full p-5 rounded-2xl bg-white border border-stone-200/90 shadow-2xs hover:border-brand-900/25 hover:shadow-sm transition-all flex flex-col justify-between gap-3">
             <div class="space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-9 h-9 rounded-full bg-brand-900 text-accent-400 font-bold text-xs flex items-center justify-center shrink-0">${escapeHTML(initials)}</div>
-                  <div class="min-w-0"><p class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(displayName)}</p><p class="text-[11px] text-stone-400">${escapeHTML(r.date || "")}</p></div>
+                  <div class="w-9 h-9 rounded-full bg-brand-900 text-accent-400 font-nav font-bold text-xs flex items-center justify-center shrink-0">${escapeHTML(initials)}</div>
+                  <div class="min-w-0">
+                    <p class="font-nav font-semibold text-sm text-stone-900 truncate">${escapeHTML(displayName)}</p>
+                    <p class="font-nav text-[11px] text-stone-400">${escapeHTML(r.date || "")}</p>
+                  </div>
                 </div>
-                <span class="text-accent-500 text-xs shrink-0">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
+                <span class="text-accent-500 text-xs tracking-tight shrink-0">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
               </div>
               <p class="text-sm text-stone-700 leading-relaxed">&ldquo;${escapeHTML(r.comment)}&rdquo;</p>
             </div>
-          </article>`;
+            <div class="pt-3 border-t border-stone-100 flex items-center justify-between font-nav text-[11px] text-stone-500">
+              <span class="text-brand-800 font-medium">Verified Review</span>
+              <span>${displayName === "Anonymous" ? "Anonymous" : "Customer"}</span>
+            </div>
+          </article>
+        `;
       }).join("");
     }
 
@@ -2033,6 +2480,13 @@
       const labels = { 1: "Poor", 2: "Fair", 3: "Good", 4: "Very Good", 5: "Excellent" };
       if (input) input.value = String(val);
       if (label) label.textContent = `${val} / 5 ${labels[val] || ""}`;
+      document.querySelectorAll("#review-star-picker [data-star]").forEach((btn) => {
+        const s = Number(btn.dataset.star);
+        const active = s <= val;
+        btn.className = active
+          ? "w-10 h-10 rounded-xl border border-amber-400 bg-amber-50 text-amber-500 text-lg font-bold transition-all shadow-2xs"
+          : "w-10 h-10 rounded-xl border border-stone-200 bg-stone-50 text-stone-300 text-lg font-bold transition-all";
+      });
     };
 
     window.submitReview = function (e) {
@@ -2043,7 +2497,10 @@
       const comment = String(form.get("comment") || "").trim();
       if (!comment) return;
       state.reviews.unshift({ id: "rev-" + Date.now(), name, rating, comment, status: "pending", date: new Date().toISOString().slice(0, 10) });
-      saveState(); updateAdminBadges(); e.target.reset(); setReviewRating(5);
+      saveState();
+      updateAdminBadges();
+      e.target.reset();
+      setReviewRating(5);
       showToast("Review submitted for admin moderation.");
     };
 
@@ -2052,7 +2509,10 @@
       if (pollen && !pollen.dataset.ready) {
         pollen.dataset.ready = "1";
         pollen.innerHTML = Array.from({ length: 14 }, (_, i) => {
-          const left = (i * 7.3) % 100; const top = 35 + ((i * 19) % 55); const size = 4 + (i % 5); const dur = 7 + (i % 6);
+          const left = (i * 7.3) % 100;
+          const top = 35 + ((i * 19) % 55);
+          const size = 4 + (i % 5);
+          const dur = 7 + (i % 6);
           return `<span class="pollen-dot" style="left:${left}%;top:${top}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:-${i * 0.9}s;"></span>`;
         }).join("");
       }
@@ -2061,9 +2521,11 @@
         crops.dataset.ready = "1";
         const swayClasses = ["sway-slow", "sway-medium", "sway-fast"];
         crops.innerHTML = Array.from({ length: 36 }, (_, i) => {
-          const left = (i / 35) * 100; const h = 48 + (i % 5) * 14; const cls = swayClasses[i % swayClasses.length];
+          const left = (i / 35) * 100;
+          const h = 48 + (i % 5) * 14;
+          const cls = swayClasses[i % swayClasses.length];
           const color = i % 3 === 0 ? "#f59e0b" : i % 2 === 0 ? "#d97706" : "#10b981";
-          return `<svg viewBox="0 0 24 90" style="left:${left}%;height:${h}px;" class="absolute bottom-0 w-5 -translate-x-1/2 ${cls}"><path d="M12 90 Q10 50 12 10" stroke="${color}" stroke-width="2.2" fill="none"/><ellipse cx="12" cy="14" rx="4" ry="8" fill="${color}"/></svg>`;
+          return `<svg viewBox="0 0 24 90" style="left:${left}%;height:${h}px;" class="absolute bottom-0 w-5 -translate-x-1/2 ${cls}"><path d="M12 90 Q10 50 12 10" stroke="${color}" stroke-width="2.2" fill="none"/><ellipse cx="12" cy="14" rx="4" ry="8" fill="${color}"/><ellipse cx="8" cy="26" rx="3.5" ry="6" transform="rotate(-25 8 26)" fill="${color}"/><ellipse cx="16" cy="26" rx="3.5" ry="6" transform="rotate(25 16 26)" fill="${color}"/></svg>`;
         }).join("");
       }
     }
@@ -2080,13 +2542,9 @@
       lucide.createIcons();
     }
 
-    window.addEventListener("DOMContentLoaded", async () => {
+    window.addEventListener("DOMContentLoaded", () => {
       loadState();
       renderAll();
-      const loadedFromSheet = await loadStoreFromSheet(false);
-      if (!loadedFromSheet) {
-        await loadSharedStoreFromRepo(false);
-      }
       initCloudStore();
     });
   </script>
