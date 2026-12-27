@@ -2361,7 +2361,6 @@
                     <input type="number" value="${v.originalPrice || ""}" oninput="syncDraftVariant(${i},'originalPrice',this.value)" placeholder="Orig." class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg outline-none" />
                     <button type="button" onclick="removeDraftVariantRow(${i})" class="col-span-2 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold">×</button>
                   </div>`).join("")}
-              </div>
               <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200">
                 <div><label class="text-xs font-semibold text-amber-950 block mb-1">Stock Qty</label><input type="number" min="0" name="stock" value="${editing?.stock ?? 20}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
                 <div><label class="text-xs font-semibold text-amber-950 block mb-1">Bulk Min Units</label><input type="number" min="0" name="bulkMinUnits" value="${editing?.bulkMinUnits ?? 0}" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg outline-none" /></div>
@@ -2378,7 +2377,7 @@
                 ${state.products.map((p, idx) => `
                   <div data-prod-idx="${idx}" class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3 cursor-grab">
                     <div class="flex items-center gap-3 min-w-0">
-                      <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-12 h-12 rounded-lg object-cover bg-stone-100 shrink-0" onerror="this.onerror=null;this.src='https://placehold.co/120x120/064e3b/fde68a?text=AR';" />
+                      <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-10 aspect-[3/4] rounded-lg object-cover bg-stone-100 shrink-0" />
                       <div class="min-w-0"><p class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(p.name)}</p><p class="text-xs text-stone-500">${escapeHTML(p.category)} · <span class="${(Number(p.stock) || 0) <= 0 ? "text-red-600 font-bold" : "text-emerald-700 font-semibold"}">Stock: ${Number(p.stock) || 0}</span> · ${(p.variations || []).length} variants · ${formatPKR(p.variations?.[0]?.price || 0)}</p></div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
