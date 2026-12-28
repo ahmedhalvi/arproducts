@@ -168,12 +168,16 @@
       const seen = new Set();
       state.orders = store.orders
         .map(normalizeOrder)
-        .filter((o) => {
+        .filter((o, idx) => {
           const key = String(o.id || "").trim();
-          if (!key || key === "ORD-UNKNOWN" || seen.has(key)) return false;
+          if (!key || key === "ORD-UNKNOWN") {
+            return Number(o.total) > 0 || (o.items && o.items.length > 0) || Boolean(o.customer?.fullName);
+          }
+          if (seen.has(key)) return false;
           seen.add(key);
           return true;
-        });
+        })
+        .map((o, idx) => (o.id === "ORD-UNKNOWN" ? { ...o, id: `ORD-ROW-${idx + 1}` } : o));
     }
     if (Array.isArray(store.users)) state.users = store.users;
   }
@@ -1064,8 +1068,17 @@
           showToast("Verification email sent!");
           return;
         }
+        const errMsg = (res && res.error) ? String(res.error) : "Unknown backend error";
+        if (hint) hint.innerHTML = `Error: <strong>${escapeHTML(errMsg)}</strong>`;
+        showToast("OTP Error: " + errMsg);
+        return;
       }
-    } catch (_) {}
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : String(err);
+      if (hint) hint.innerHTML = `Network/API Error: <strong>${escapeHTML(errMsg)}</strong>`;
+      showToast("OTP Error: " + errMsg);
+      return;
+    }
 
     if (hint) hint.innerHTML = `Could not send email. Please check Apps Script deployment &amp; permissions.`;
     showToast("Email sending failed. Re-deploy Apps Script.");
@@ -1593,7 +1606,10 @@
     } else if (state.adminTab === "orders") {
       container.innerHTML = `
         <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
-          <h3 class="font-display text-lg font-bold text-brand-900">Orders (Google Sheets)</h3>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-display text-lg font-bold text-brand-900">Orders</h3>
+            <button type="button" onclick="hydrateFromBackend()" class="px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-900 text-xs font-semibold">Refresh Orders</button>
+          </div>
           ${state.orders.length === 0 ? `<p class="text-sm text-stone-500">No orders yet.</p>` : state.orders.map((raw) => {
             const o = normalizeOrder(raw);
             const addrLine = [o.customer.address, o.customer.area, o.customer.city].filter(Boolean).join(", ");
