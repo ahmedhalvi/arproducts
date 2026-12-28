@@ -52,6 +52,7 @@ window.AR_API = (function () {
     getStore: () => call("GET", "store"),
     getMedia: () => call("GET", "media"),
     uploadImage: (dataUrl, fileName) => call("POST", "upload_image", { dataUrl, fileName }),
+    sendOtp: (email, otp, name) => call("POST", "send_otp", { email, otp, name }),
     login: (email, password) => call("POST", "login", { email, password }),
     register: (user) => call("POST", "register", { user }),
     saveProducts: (products) => call("POST", "save_products", { products }),
