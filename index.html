@@ -41,8 +41,8 @@
     };
   </script>
   <style>
-    html { scroll-behavior: smooth; }
-    body { background-color: #FAF7F2; color: #1c1917; font-family: "Inter", system-ui, sans-serif; }
+    html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
+    body { background-color: #FAF7F2; color: #1c1917; font-family: "Inter", system-ui, sans-serif; overflow-x: clip; max-width: 100%; }
     .font-display { font-family: "Fraunces", Georgia, serif; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -103,15 +103,15 @@
 <body class="min-h-screen flex flex-col selection:bg-brand-900 selection:text-white">
 
   <!-- Top Navigation -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
-      <a href="#top" class="flex items-center gap-3 shrink-0">
-        <div id="header-logo-container" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-brand-900 text-accent-400 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
-          <i data-lucide="sprout" class="w-6 h-6"></i>
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80 w-full">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+      <a href="#top" class="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+        <div id="header-logo-container" class="w-9 h-9 sm:w-14 sm:h-14 rounded-xl bg-brand-900 text-accent-400 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+          <i data-lucide="sprout" class="w-5 h-5 sm:w-6 sm:h-6"></i>
         </div>
-        <div class="leading-tight">
-          <span id="header-brand-name" class="font-display text-lg sm:text-xl font-bold text-brand-900 block tracking-tight">AR Products</span>
-          <span class="font-nav text-[10px] tracking-[0.2em] uppercase text-stone-500 font-semibold">Pure &amp; Organic</span>
+        <div class="leading-tight min-w-0">
+          <span id="header-brand-name" class="font-display text-sm sm:text-xl font-bold text-brand-900 block tracking-tight truncate">AR Products</span>
+          <span class="font-nav text-[9px] sm:text-[10px] tracking-[0.14em] sm:tracking-[0.2em] uppercase text-stone-500 font-semibold block truncate">Pure &amp; Organic</span>
         </div>
       </a>
 
@@ -130,30 +130,30 @@
         <a href="#contact" class="hover:text-brand-900 transition-colors">Contact</a>
       </nav>
 
-      <div class="flex items-center gap-2 font-nav">
+      <div class="flex items-center gap-1.5 sm:gap-2 font-nav shrink-0">
         <div class="hidden sm:flex items-center bg-stone-100 rounded-full px-3.5 py-2 border border-stone-200/80 focus-within:border-brand-700 focus-within:bg-white transition-all w-44 lg:w-56">
           <i data-lucide="search" class="w-4 h-4 text-stone-400 mr-2 shrink-0"></i>
           <input id="search-input" type="text" oninput="handleSearch(this.value)" placeholder="Search oils, spices..." class="bg-transparent text-xs sm:text-sm outline-none w-full text-stone-800 placeholder:text-stone-400" />
         </div>
-        <button type="button" onclick="openAuthOrProfile()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold tracking-wide text-stone-800 transition-colors">
-          <i data-lucide="user" class="w-4 h-4 text-brand-800"></i>
-          <span id="header-account-label">Login / Account</span>
+        <button type="button" onclick="openAuthOrProfile()" class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-[11px] sm:text-xs font-semibold tracking-wide text-stone-800 transition-colors whitespace-nowrap shrink-0">
+          <i data-lucide="user" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-800 shrink-0"></i>
+          <span id="header-account-label">Account</span>
         </button>
-        <button id="header-admin-logout-btn" type="button" onclick="logoutAdmin()" class="hidden items-center gap-1 px-3 py-2 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 transition-colors">
-          <i data-lucide="log-out" class="w-4 h-4"></i>
-          <span>Logout</span>
+        <button id="header-admin-logout-btn" type="button" onclick="logoutAdmin()" class="hidden items-center gap-1 px-2.5 sm:px-3 py-2 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-[11px] sm:text-xs font-semibold text-red-700 transition-colors whitespace-nowrap shrink-0">
+          <i data-lucide="log-out" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <span class="hidden sm:inline">Logout</span>
         </button>
-        <button type="button" onclick="openCart()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold tracking-wide shadow-sm transition-colors">
-          <i data-lucide="shopping-bag" class="w-4 h-4 text-accent-400"></i>
-          <span>Cart</span>
-          <span id="cart-badge" class="px-1.5 py-0.5 rounded-full bg-accent-500 text-brand-950 text-[11px] font-bold">0</span>
+        <button type="button" onclick="openCart()" class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-full bg-brand-900 hover:bg-brand-800 text-white text-[11px] sm:text-xs font-semibold tracking-wide shadow-sm transition-colors whitespace-nowrap shrink-0">
+          <i data-lucide="shopping-bag" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent-400 shrink-0"></i>
+          <span class="hidden sm:inline">Cart</span>
+          <span id="cart-badge" class="px-1.5 py-0.5 rounded-full bg-accent-500 text-brand-950 text-[10px] sm:text-[11px] font-bold">0</span>
         </button>
       </div>
     </div>
   </header>
 
   <!-- Hero Section with Animated Nature Scene -->
-  <section id="top" class="relative overflow-hidden bg-brand-950 text-white">
+  <section id="top" class="relative overflow-hidden bg-brand-950 text-white w-full">
     <div class="absolute inset-0 pointer-events-none overflow-hidden">
       <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full object-cover animate-ken-burns opacity-95" aria-hidden="true">
         <defs>
@@ -196,73 +196,76 @@
       <div id="hero-swaying-crops" class="absolute inset-x-0 bottom-0 h-24"></div>
     </div>
 
-    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-      <div class="lg:col-span-7 space-y-6">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-xs font-medium text-amber-200">
-          <span class="w-2 h-2 rounded-full bg-accent-400"></span>
-          100% Pure &amp; Authentic Pakistani Quality
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-w-0">
+      <div class="lg:col-span-7 space-y-5 sm:space-y-6 min-w-0">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-xs font-medium text-amber-200 max-w-full">
+          <span class="w-2 h-2 rounded-full bg-accent-400 shrink-0"></span>
+          <span class="truncate">100% Pure &amp; Authentic Pakistani Quality</span>
         </div>
-        <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight">
+        <h1 class="font-display text-3xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight break-words">
           Nature&rsquo;s Finest <span class="text-accent-400">Herbal Oils</span>, Spices &amp; Pickles
         </h1>
-        <p id="hero-subtitle" class="text-base sm:text-lg text-stone-200/90 max-w-xl leading-relaxed">
+        <p id="hero-subtitle" class="text-sm sm:text-lg text-stone-200/90 max-w-xl leading-relaxed">
           Handcrafted organic remedies, freshly ground aromatic masalas, traditional homemade achaar, and ready-to-cook frozen delicacies delivered straight to your doorstep.
         </p>
-        <div class="flex flex-wrap items-center gap-3.5">
-          <a href="#catalog" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm shadow-lg transition-all">
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="#catalog" class="inline-flex items-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-full bg-accent-600 hover:bg-accent-500 text-white font-semibold text-xs sm:text-sm shadow-lg transition-all">
             Shop Collection <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </a>
-          <a href="#about" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm backdrop-blur-sm transition-all">
+          <a href="#about" class="inline-flex items-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs sm:text-sm backdrop-blur-sm transition-all">
             Our Promise
           </a>
         </div>
-        <div class="grid grid-cols-3 gap-4 pt-4 border-t border-white/15 max-w-md">
+        <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-4 border-t border-white/15 max-w-md">
           <div>
-            <p class="font-display text-2xl sm:text-3xl font-bold text-accent-400">100%</p>
-            <p class="text-xs text-stone-300">Pure Ingredients</p>
+            <p class="font-display text-xl sm:text-3xl font-bold text-accent-400">100%</p>
+            <p class="text-[11px] sm:text-xs text-stone-300">Pure Ingredients</p>
           </div>
           <div>
-            <p id="hero-categories-count" class="font-display text-2xl sm:text-3xl font-bold text-white">4+</p>
-            <p class="text-xs text-stone-300">Core Categories</p>
+            <p id="hero-categories-count" class="font-display text-xl sm:text-3xl font-bold text-white">4+</p>
+            <p class="text-[11px] sm:text-xs text-stone-300">Core Categories</p>
           </div>
           <div>
-            <p class="font-display text-2xl sm:text-3xl font-bold text-accent-400">Fast</p>
-            <p class="text-xs text-stone-300">Nationwide Delivery</p>
+            <p class="font-display text-xl sm:text-3xl font-bold text-accent-400">Fast</p>
+            <p class="text-[11px] sm:text-xs text-stone-300">Nationwide Delivery</p>
           </div>
         </div>
       </div>
 
-      <div class="lg:col-span-5">
-        <div id="hero-category-cards" class="grid grid-cols-2 gap-3.5 sm:gap-4"></div>
+      <div class="lg:col-span-5 min-w-0">
+        <div id="hero-category-cards" class="grid grid-cols-2 gap-3 sm:gap-4"></div>
       </div>
     </div>
   </section>
 
   <!-- Product Catalog -->
-  <main id="catalog" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-      <div>
+  <main id="catalog" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 overflow-x-clip min-w-0">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7 min-w-0">
+      <div class="min-w-0">
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-accent-600 mb-1">Our Collection</p>
-        <h2 class="font-display text-3xl sm:text-4xl font-bold text-brand-900">Explore Pure Products</h2>
+        <h2 class="font-display text-2xl sm:text-4xl font-bold text-brand-900">Explore Pure Products</h2>
       </div>
-      <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div class="relative w-full md:w-auto md:max-w-[60%] min-w-0">
+        <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 pr-8 snap-x snap-mandatory"></div>
+        <div class="pointer-events-none absolute inset-y-0 right-0 w-9 bg-gradient-to-l from-[#FAF7F2] to-transparent"></div>
+      </div>
     </div>
-    <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+    <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6"></div>
   </main>
 
   <!-- Why Choose Us -->
-  <section id="about" class="bg-white border-y border-stone-200/80 py-14 sm:py-16">
+  <section id="about" class="bg-white border-y border-stone-200/80 py-12 sm:py-16 w-full">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto mb-10">
         <p id="about-eyebrow" class="text-xs font-bold uppercase tracking-[0.18em] text-accent-600 mb-1.5">Why Choose Us</p>
-        <h2 id="about-heading" class="font-display text-3xl sm:text-4xl font-bold text-brand-900">Crafted With Tradition &amp; Care</h2>
+        <h2 id="about-heading" class="font-display text-2xl sm:text-4xl font-bold text-brand-900">Crafted With Tradition &amp; Care</h2>
       </div>
       <div id="about-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
     </div>
   </section>
 
   <!-- Moderated Customer Reviews -->
-  <section id="reviews" class="relative overflow-hidden py-10 sm:py-12 border-b border-stone-200/80 bg-[#F6F2EA]">
+  <section id="reviews" class="relative overflow-hidden py-10 sm:py-12 border-b border-stone-200/80 bg-[#F6F2EA] w-full">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6 pb-5 border-b border-stone-200/90">
         <div>
@@ -270,7 +273,7 @@
           <h2 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">Customer Reviews</h2>
           <p class="text-xs sm:text-sm text-stone-600 mt-1">Verified and anonymous reviews are checked by our team before publishing.</p>
         </div>
-        <div id="reviews-summary-card" class="flex flex-wrap sm:flex-nowrap items-center gap-4 px-4 py-3 rounded-2xl bg-white border border-stone-200/90 shadow-xs self-start lg:self-auto">
+        <div id="reviews-summary-card" class="flex flex-wrap sm:flex-nowrap items-center gap-4 px-4 py-3 rounded-2xl bg-white border border-stone-200/90 shadow-xs self-start lg:self-auto max-w-full">
           <div>
             <p class="font-nav text-[10px] uppercase tracking-[0.16em] font-semibold text-stone-400">Rating</p>
             <div class="flex items-baseline gap-2 mt-0.5">
@@ -279,7 +282,7 @@
             </div>
           </div>
           <div class="h-10 w-px bg-stone-200"></div>
-          <div id="reviews-breakdown" class="space-y-1 min-w-[132px] text-[10px] text-stone-500"></div>
+          <div id="reviews-breakdown" class="space-y-1 min-w-[120px] text-[10px] text-stone-500"></div>
           <div class="h-10 w-px bg-stone-200 hidden sm:block"></div>
           <div class="text-xs text-stone-600 font-nav">
             <p id="reviews-total-count" class="font-bold text-stone-900">0 Reviews</p>
@@ -326,7 +329,7 @@
   </section>
 
   <!-- Footer -->
-  <footer id="contact" class="bg-brand-950 text-stone-300 pt-14 pb-8">
+  <footer id="contact" class="bg-brand-950 text-stone-300 pt-14 pb-8 w-full">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-white/10">
         <div class="space-y-3">
@@ -358,8 +361,8 @@
   </footer>
 
   <!-- Product Detail Modal -->
-  <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeProductModal()">
-    <div id="product-modal-content" class="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2 animate-fade-in"></div>
+  <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeProductModal()">
+    <div id="product-modal-content" class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl grid grid-cols-1 md:grid-cols-2 animate-fade-in my-auto"></div>
   </div>
 
   <!-- Slide-Over Cart & Checkout Drawer -->
@@ -458,7 +461,7 @@
   </div>
 
   <!-- Floating Contact on WhatsApp Button -->
-  <a id="floating-whatsapp-btn" href="https://wa.me/923001234567" target="_blank" rel="noopener noreferrer" title="Contact on WhatsApp" aria-label="Contact on WhatsApp" class="fixed bottom-4 left-4 z-40 w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shadow-lg border border-emerald-400/40 transition-transform hover:scale-105">
+  <a id="floating-whatsapp-btn" href="https://wa.me/923001234567" target="_blank" rel="noopener noreferrer" title="Contact on WhatsApp" aria-label="Contact on WhatsApp" class="fixed bottom-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto z-40 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shadow-lg border border-emerald-400/40 transition-transform hover:scale-105">
     <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.33-1.66a11.88 11.88 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.76.98 1-3.66-.24-.38a9.87 9.87 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.89-9.89 9.89zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>
   </a>
 
