@@ -1131,7 +1131,7 @@ async function shareProductNative(productId) {
     };
   }
 
-  function renderAdminAnalyticsTab(container) {
+  window.renderAdminAnalyticsTab = function (container) {
     const a = computeStoreAnalytics();
     container.innerHTML = `
       <div class="space-y-6">
