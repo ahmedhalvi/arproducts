@@ -1013,6 +1013,34 @@ async function shareProductNative(productId) {
           <div class="flex justify-between gap-2"><span class="text-stone-500">Address</span><span class="font-semibold text-stone-800 text-right">${escapeHTML(user.address || "-")}</span></div>
         </div>
 
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="font-nav text-xs font-bold uppercase tracking-wider text-stone-500">Order History</h4>
+            <span class="text-[11px] font-semibold text-brand-800 bg-brand-50 px-2 py-0.5 rounded-full">${myOrders.length} order(s)</span>
+          </div>
+          ${
+            myOrders.length
+              ? `<div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  ${myOrders.map((o) => `
+                    <div class="p-3 rounded-xl border border-stone-200 bg-stone-50/70 text-xs space-y-1">
+                      <div class="flex items-center justify-between">
+                        <span class="font-bold text-stone-900">${escapeHTML(o.id)}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">${escapeHTML(o.status || "Pending")}</span>
+                      </div>
+                      <p class="text-[11px] text-stone-500">${escapeHTML(o.date || "")} • ${(o.items || []).length} item(s)</p>
+                      <p class="font-bold text-brand-900">${formatPKR(o.total || 0)}</p>
+                    </div>
+                  `).join("")}
+                </div>`
+              : `<p class="text-xs text-stone-500 bg-stone-50 border border-dashed border-stone-300 rounded-xl p-4 text-center">No orders placed yet.</p>`
+          }
+        </div>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  };
+
   window.switchAdminTab = function (tab) {
     state.adminTab = tab;
     const tabs = ["products", "categories", "orders", "promotions", "reviews", "users", "analytics", "settings"];
@@ -1101,6 +1129,65 @@ async function shareProductNative(productId) {
       pendingCount: pendingReviews.length,
       avgRating
     };
+  }
+
+  function renderAdminAnalyticsTab(container) {
+    const a = computeStoreAnalytics();
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">MTD Sales (${a.currentMonthKey})</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.mtdRevenue)}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Total Revenue</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.totalRevenue)}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Orders (Delivered / Total)</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.deliveredOrders} <span class="text-sm font-normal text-stone-500">/ ${a.totalOrders}</span></p>
+            <p class="text-[11px] text-amber-700 mt-0.5">Pending / Active: ${a.pendingOrders}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Reviews Summary</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.avgRating} ★</p>
+            <p class="text-[11px] text-stone-500 mt-0.5">${a.approvedCount} Approved • ${a.pendingCount} Pending</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
+            <h4 class="font-display font-bold text-brand-900">Product-Wise Sales Breakdown</h4>
+            <span class="text-xs text-stone-500">${a.topProducts.length} product(s)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-stone-50 text-stone-500 uppercase">
+                <tr>
+                  <th class="px-5 py-3">Product</th>
+                  <th class="px-5 py-3 text-right">Units Sold</th>
+                  <th class="px-5 py-3 text-right">Revenue</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${
+                  a.topProducts.length
+                    ? a.topProducts.map((p) => `
+                        <tr>
+                          <td class="px-5 py-3 font-semibold text-stone-800">${escapeHTML(p.name)}</td>
+                          <td class="px-5 py-3 text-right text-stone-700">${p.units}</td>
+                          <td class="px-5 py-3 text-right font-bold text-brand-900">${formatPKR(p.revenue)}</td>
+                        </tr>
+                      `).join("")
+                    : `<tr><td colspan="3" class="px-5 py-6 text-center text-stone-400">No product sales recorded yet.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function renderAdminAnalyticsTab(container) {
