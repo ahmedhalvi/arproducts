@@ -1649,12 +1649,42 @@
       const visibleUsers = state.isSuperUser ? state.users : state.users.filter((u) => u.role !== "superuser");
       container.innerHTML = `
         <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
-          <h3 class="font-display text-lg font-bold text-brand-900">Users (Google Sheets)</h3>
-          ${visibleUsers.map((u) => `
-            <div class="p-3 rounded-xl border border-stone-200 flex items-center justify-between text-xs">
-              <div><p class="font-bold">${escapeHTML(u.name)} <span class="text-[10px] px-2 py-0.5 rounded-full bg-stone-100">${escapeHTML(u.role || "customer")}</span></p><p class="text-stone-500">${escapeHTML(u.email)}</p></div>
-              ${u.role === "superuser" ? `<span class="text-xs font-semibold text-amber-800">Protected</span>` : `<button type="button" onclick="toggleUserActive('${u.id}')" class="px-3 py-1 rounded-lg font-semibold ${u.active === false ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}">${u.active === false ? "Inactive" : "Active"}</button>`}
-            </div>`).join("")}
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-display text-lg font-bold text-brand-900">Users (Google Sheets)</h3>
+            <span class="text-xs font-semibold text-stone-500">${visibleUsers.length} users</span>
+          </div>
+          ${visibleUsers.map((u) => {
+            const uEmail = String(u.email || "").trim().toLowerCase();
+            const uPhone = String(u.phone || "").replace(/\D/g, "");
+            const userOrders = state.orders.filter((raw) => {
+              const o = normalizeOrder(raw);
+              const oEmail = String(o.customer?.email || "").trim().toLowerCase();
+              const oPhone = String(o.customer?.phone || "").replace(/\D/g, "");
+              return (uEmail && oEmail && uEmail === oEmail) || (uPhone && oPhone && uPhone === oPhone);
+            });
+            const isInactive = u.active === false || String(u.active).toLowerCase() === "false";
+            return `
+            <div class="p-3.5 rounded-xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="font-bold text-sm text-stone-900">${escapeHTML(u.name || "User")}</p>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-stone-100 font-semibold">${escapeHTML(u.role || "customer")}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${isInactive ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}">${isInactive ? "Inactive" : "Active"}</span>
+                </div>
+                <p class="text-stone-500">${escapeHTML(u.email || "—")}</p>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-600 pt-0.5">
+                  <span><strong>Phone:</strong> ${escapeHTML(u.phone || "—")}</span>
+                  <span><strong>Total Orders:</strong> ${userOrders.length}</span>
+                  <span><strong>Member Since:</strong> ${escapeHTML(u.createdAt || "—")}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${u.role === "superuser"
+                  ? `<span class="text-xs font-semibold text-amber-800">Protected</span>`
+                  : `<button type="button" onclick="toggleUserActive('${escapeHTML(u.id)}')" class="px-3.5 py-1.5 rounded-lg font-semibold ${isInactive ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-red-50 hover:bg-red-100 text-red-700 border border-red-200"}">${isInactive ? "Set Active" : "Set Inactive"}</button>`}
+              </div>
+            </div>`;
+          }).join("")}
         </div>`;
     } else if (state.adminTab === "settings") {
       const s = state.settings;
