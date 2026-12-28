@@ -485,11 +485,16 @@
 
   function getProductShareData(prod) {
     const v = prod.variations?.[0] || { label: "Standard", price: 0 };
-    const baseUrl = window.location.href.split("#")[0];
-    const shareUrl = `${baseUrl}#catalog?product=${encodeURIComponent(prod.id)}`;
-    const shareText = `${prod.name} (${v.label}) — ${formatPKR(v.price)}\n${prod.description || ""}\n\nOrder now: ${shareUrl}`;
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const shareUrl = `${baseUrl}?product=${encodeURIComponent(prod.id)}`;
+    const shareText = `${prod.name} (${v.label}) — ${formatPKR(v.price)}\n${shareUrl}`;
     return { shareUrl, shareText, v };
   }
+
+  window.setCartView = function (view) {
+    state.cartView = view === "checkout" || view === "confirmation" ? view : "cart";
+    renderCartDrawer();
+  };
 
   window.openShareModal = function (productId) {
     const prod = state.products.find((p) => p.id === productId);
@@ -777,7 +782,7 @@
           <span>${formatPKR(totals.grandTotal)}</span>
         </div>
         <div class="flex gap-2">
-          <button type="button" onclick="state.cartView='cart'; renderCartDrawer();" class="px-4 py-3 rounded-xl bg-stone-200 text-stone-800 text-sm font-semibold">Back</button>
+          <button type="button" onclick="window.setCartView('cart')" class="px-4 py-3 rounded-xl bg-stone-200 text-stone-800 text-sm font-semibold">Back</button>
           <button type="submit" form="checkout-form" class="flex-1 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold">Confirm Order</button>
         </div>`;
       setTimeout(initCheckoutMap, 60);
@@ -1880,6 +1885,12 @@
   window.addEventListener("DOMContentLoaded", () => {
     loadSession();
     renderAll();
-    hydrateFromBackend();
+    hydrateFromBackend().then(() => {
+      const params = new URLSearchParams(window.location.search);
+      const sharedProdId = params.get("product");
+      if (sharedProdId && state.products.some((p) => p.id === sharedProdId)) {
+        openProductModal(sharedProdId);
+      }
+    });
   });
 })();
