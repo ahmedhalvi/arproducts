@@ -724,7 +724,10 @@
         </div>`;
       footer.innerHTML = `
         <a href="https://wa.me/${encodeURIComponent(state.settings.whatsapp)}?text=${encodeURIComponent(`Assalam-o-Alaikum ${state.settings.brandName}, Order ${o.id} (${formatPKR(o.total)}) for ${o.customer.fullName} - ${o.customer.address}, ${o.customer.area}, ${o.customer.city}`)}" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm">Send Order on WhatsApp</a>
-        <button type="button" onclick="closeCart()" class="w-full py-2.5 rounded-xl bg-stone-200 text-stone-800 font-semibold text-sm">Continue Shopping</button>`;
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="printOrderSlip('${escapeHTML(o.id)}')" class="py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Print Slip</button>
+          <button type="button" onclick="closeCart()" class="py-2.5 rounded-xl bg-stone-200 text-stone-800 font-semibold text-sm">Continue Shopping</button>
+        </div>`;
       return;
     }
 
@@ -733,6 +736,15 @@
       const totals = calculateCartTotals();
       const u = state.currentUser || {};
       body.innerHTML = `
+        ${!state.currentUser && !state.isAdmin && !state.isSuperUser ? `
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 mb-3.5 text-xs">
+            <div>
+              <p class="font-bold text-amber-950">Login or Create Account</p>
+              <p class="text-amber-800">Track your order history anytime after checkout.</p>
+            </div>
+            <button type="button" onclick="closeCart(); openAuthOrProfile();" class="px-3 py-1.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold shrink-0">Account</button>
+          </div>
+        ` : ""}
         <form id="checkout-form" onsubmit="submitOrder(event)" class="space-y-3.5 text-sm">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Name *</label><input required name="fullName" value="${escapeHTML(u.name || "")}" placeholder="e.g. Muhammad Ali" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none focus:border-brand-700" /></div>
@@ -1357,15 +1369,65 @@
     showToast(`Order ${orderId} → ${status}`);
   };
 
-  window.moderateReview = async function (id, status) {
-    const rev = state.reviews.find((r) => r.id === id);
-    if (!rev) return;
-    rev.status = status;
-    await window.AR_API.saveReviews(state.reviews);
-    renderReviewsSection();
-    updateAdminBadges();
-    renderAdminContent();
-    showToast(`Review ${status}.`);
+  function normalizeOrder(o) {
+    const safeJson = (val, fallback) => {
+      if (Array.isArray(val) || (val && typeof val === "object")) return val;
+      if (typeof val !== "string" || !val.trim()) return fallback;
+      try { return JSON.parse(val); } catch (_) { return fallback; }
+    };
+    const customer = safeJson(o.customer || o.customerJson, {});
+    const items = safeJson(o.items || o.itemsJson, []);
+    const freeGifts = safeJson(o.freeGifts || o.freeGiftsJson, []);
+    return {
+      id: String(o.id || o.orderId || "ORD-UNKNOWN"),
+      date: String(o.date || ""),
+      status: String(o.status || "Pending"),
+      customer: {
+        fullName: customer.fullName || customer.name || "",
+        phone: customer.phone || "",
+        email: customer.email || "",
+        city: customer.city || "",
+        area: customer.area || "",
+        address: customer.address || "",
+        notes: customer.notes || ""
+      },
+      items: Array.isArray(items) ? items : [],
+      freeGifts: Array.isArray(freeGifts) ? freeGifts : [],
+      subtotal: Number(o.subtotal) || 0,
+      bulkDiscount: Number(o.bulkDiscount) || 0,
+      delivery: Number(o.delivery) || 0,
+      total: Number(o.total) || 0
+    };
+  }
+
+  window.printOrderSlip = function (orderId) {
+    const rawOrder = (state.lastOrder && state.lastOrder.id === orderId)
+      ? state.lastOrder
+      : state.orders.find((o) => String(o.id || o.orderId) === String(orderId));
+    if (!rawOrder) return showToast("Order slip not found.");
+    const o = normalizeOrder(rawOrder);
+    const itemsHtml = o.items.length
+      ? o.items.map((it) => `
+          <tr>
+            <td style="padding:6px 4px;border-bottom:1px dashed #ddd;">${escapeHTML(it.name || "Item")} (${escapeHTML(it.variationLabel || "Standard")})</td>
+            <td style="padding:6px 4px;border-bottom:1px dashed #ddd;text-align:center;">${Number(it.qty) || 1}</td>
+            <td style="padding:6px 4px;border-bottom:1px dashed #ddd;text-align:right;">${formatPKR((Number(it.price) || 0) * (Number(it.qty) || 1))}</td>
+          </tr>`).join("")
+      : `<tr><td colspan="3" style="padding:6px 4px;color:#666;">Items summary unavailable</td></tr>`;
+
+    const win = window.open("", "_blank", "width=460,height=680");
+    if (!win) return showToast("Pop-up blocked. Allow pop-ups to print slip.");
+    win.document.write(`<!DOCTYPE html><html><head><title>Slip - ${escapeHTML(o.id)}</title>
+      <style>body{font-family:Inter,Arial,sans-serif;padding:20px;color:#1c1917;max-width:400px;margin:0 auto;}h2{margin:0 0 4px;color:#064e3b;}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px;}.meta{font-size:12px;color:#444;line-height:1.5;margin-top:8px;}.tot{margin-top:12px;border-top:2px solid #064e3b;padding-top:8px;font-size:13px;}</style>
+      </head><body>
+      <h2>${escapeHTML(state.settings.brandName)}</h2>
+      <div class="meta"><strong>Order Slip:</strong> ${escapeHTML(o.id)}<br/><strong>Date:</strong> ${escapeHTML(o.date || "")} · <strong>Status:</strong> ${escapeHTML(o.status)}<br/>
+      <strong>Customer:</strong> ${escapeHTML(o.customer.fullName || "—")} (${escapeHTML(o.customer.phone || "—")})<br/>
+      <strong>Address:</strong> ${escapeHTML([o.customer.address, o.customer.area, o.customer.city].filter(Boolean).join(", ") || "—")}</div>
+      <table><thead><tr><th style="text-align:left;border-bottom:1px solid #333;">Item</th><th style="text-align:center;border-bottom:1px solid #333;">Qty</th><th style="text-align:right;border-bottom:1px solid #333;">Amount</th></tr></thead><tbody>${itemsHtml}</tbody></table>
+      <div class="tot"><div>Delivery: ${formatPKR(o.delivery)}</div><div style="font-size:16px;font-weight:700;margin-top:4px;">Total (COD): ${formatPKR(o.total)}</div></div>
+      <script>window.onload=function(){window.print();};<\/script></body></html>`);
+    win.document.close();
   };
 
   window.toggleUserActive = async function (userId) {
@@ -1426,13 +1488,27 @@
       container.innerHTML = `
         <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
           <h3 class="font-display text-lg font-bold text-brand-900">Orders (Google Sheets)</h3>
-          ${state.orders.length === 0 ? `<p class="text-sm text-stone-500">No orders yet.</p>` : state.orders.map((o) => `
+          ${state.orders.length === 0 ? `<p class="text-sm text-stone-500">No orders yet.</p>` : state.orders.map((raw) => {
+            const o = normalizeOrder(raw);
+            const addrLine = [o.customer.address, o.customer.area, o.customer.city].filter(Boolean).join(", ");
+            return `
             <div class="p-4 rounded-xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div><p class="font-bold text-sm text-brand-900">${escapeHTML(o.id)} — ${formatPKR(o.total)}</p><p class="text-stone-600">${escapeHTML(o.customer?.fullName || "")} (${escapeHTML(o.customer?.phone || "")}) · ${escapeHTML(o.customer?.city || "")}</p></div>
-              <select onchange="updateOrderStatus('${o.id}', this.value)" class="px-3 py-1.5 rounded-lg border border-stone-300 bg-white font-semibold">
-                ${["Pending", "Confirmed", "Delivered"].map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
-              </select>
-            </div>`).join("")}
+              <div class="space-y-1">
+                <p class="font-bold text-sm text-brand-900">${escapeHTML(o.id)} — ${formatPKR(o.total)}</p>
+                <p class="text-stone-700 font-medium">${escapeHTML(o.customer.fullName || "Guest")} ${o.customer.phone ? `(${escapeHTML(o.customer.phone)})` : ""}</p>
+                ${addrLine ? `<p class="text-stone-500">${escapeHTML(addrLine)}</p>` : ""}
+                ${o.items.length ? `<p class="text-stone-600">${o.items.map((it) => `${escapeHTML(it.name)} ×${Number(it.qty) || 1}`).join(", ")}</p>` : ""}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="printOrderSlip('${escapeHTML(o.id)}')" class="px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-900 font-semibold inline-flex items-center gap-1.5">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Slip
+                </button>
+                <select onchange="updateOrderStatus('${escapeHTML(o.id)}', this.value)" class="px-3 py-1.5 rounded-lg border border-stone-300 bg-white font-semibold">
+                  ${["Pending", "Confirmed", "Delivered"].map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+              </div>
+            </div>`;
+          }).join("")}
         </div>`;
     } else if (state.adminTab === "reviews") {
       container.innerHTML = `
