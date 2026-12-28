@@ -967,6 +967,16 @@
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
   };
 
+  window.switchAuthTab = function (tab, ev) {
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    state.authTab = tab === "register" ? "register" : "login";
+    state.otpSentCode = "";
+    renderAuthModal();
+  };
+
   function renderAuthModal() {
     const title = document.getElementById("auth-modal-title");
     const body = document.getElementById("auth-modal-body");
@@ -996,9 +1006,9 @@
 
     if (title) title.textContent = state.authTab === "register" ? "Create Account" : "Login";
     body.innerHTML = `
-      <div class="flex gap-2 p-1 rounded-xl bg-stone-100 mb-4">
-        <button type="button" onclick="state.authTab='login'; renderAuthModal();" class="flex-1 py-2 rounded-lg text-xs font-semibold ${state.authTab === "login" ? "bg-white text-brand-900 shadow-xs" : "text-stone-600"}">Login</button>
-        <button type="button" onclick="state.authTab='register'; renderAuthModal();" class="flex-1 py-2 rounded-lg text-xs font-semibold ${state.authTab === "register" ? "bg-white text-brand-900 shadow-xs" : "text-stone-600"}">Create Account</button>
+      <div class="flex gap-2 p-1 rounded-xl bg-stone-100 mb-4" role="tablist">
+        <button type="button" onclick="switchAuthTab('login', event)" class="flex-1 py-2 rounded-lg text-xs font-semibold ${state.authTab === "login" ? "bg-white text-brand-900 shadow-xs" : "text-stone-600"}">Login</button>
+        <button type="button" onclick="switchAuthTab('register', event)" class="flex-1 py-2 rounded-lg text-xs font-semibold ${state.authTab === "register" ? "bg-white text-brand-900 shadow-xs" : "text-stone-600"}">Create Account</button>
       </div>
       ${state.authTab === "login" ? `
         <form onsubmit="handleLoginSubmit(event)" class="space-y-3 text-sm">
