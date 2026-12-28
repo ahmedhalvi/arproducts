@@ -1187,9 +1187,6 @@
       const existing = state.products.find((p) => p.id === state.editingProductId);
       if (existing) Object.assign(existing, { name, category, image, description, bulkMinUnits, bulkDiscountAmount, variations });
       state.editingProductId = null;
-    } else {
-      state.products.unshift({ id: "prod-" + Date.now(), name, category, image, description, bulkMinUnits, bulkDiscountAmount, variations });
-    }
     state.draftProductVariants = [];
 
     try {
@@ -1200,6 +1197,67 @@
       showToast("Products saved to Google Sheets!");
     } catch (err) {
       showToast("Save error: " + err.message);
+    }
+  };
+
+  window.editAdminProduct = function (id) {
+    state.editingProductId = id;
+    state.draftProductVariants = [];
+    renderAdminContent();
+    const content = document.getElementById("admin-content");
+    if (content) content.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  window.cancelEditProduct = function () {
+    state.editingProductId = null;
+    state.draftProductVariants = [];
+    renderAdminContent();
+  };
+
+  window.editAdminCategory = function (id) {
+    state.editingCategoryId = id;
+    renderAdminContent();
+  };
+
+  let draggedProductIdx = null;
+
+  window.onProductDragStart = function (e, idx) {
+    draggedProductIdx = idx;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(idx));
+    e.currentTarget.classList.add("opacity-50");
+  };
+
+  window.onProductDragEnd = function (e) {
+    e.currentTarget.classList.remove("opacity-50");
+    document.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+    draggedProductIdx = null;
+  };
+
+  window.onProductDragOver = function (e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    e.currentTarget.classList.add("drag-over");
+  };
+
+  window.onProductDragLeave = function (e) {
+    e.currentTarget.classList.remove("drag-over");
+  };
+
+  window.onProductDrop = async function (e, targetIdx) {
+    e.preventDefault();
+    e.currentTarget.classList.remove("drag-over");
+    const fromIdx = draggedProductIdx !== null ? draggedProductIdx : Number(e.dataTransfer.getData("text/plain"));
+    if (Number.isNaN(fromIdx) || fromIdx === targetIdx || fromIdx < 0 || fromIdx >= state.products.length) return;
+    const [moved] = state.products.splice(fromIdx, 1);
+    state.products.splice(targetIdx, 0, moved);
+    renderProducts();
+    renderAdminContent();
+    try {
+      await window.AR_API.saveProducts(state.products);
+      showToast("Product sequence saved!");
+    } catch (err) {
+      showToast("Sequence save error: " + err.message);
     }
   };
 
@@ -1305,7 +1363,7 @@
             ${state.categories.map((c) => `
               <div class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3"><span class="text-2xl">${escapeHTML(c.icon || "🌿")}</span><div><p class="font-semibold text-sm">${escapeHTML(c.name)}</p><p class="text-xs text-stone-500">${escapeHTML(c.subtitle || "")}</p></div></div>
-                <button type="button" onclick="state.editingCategoryId='${c.id}'; renderAdminContent();" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 text-xs font-semibold">Edit</button>
+                <button type="button" onclick="editAdminCategory('${c.id}')" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 text-xs font-semibold">Edit</button>
               </div>`).join("")}
           </div>
         </div>`;
@@ -1409,17 +1467,31 @@
               <div><label class="text-xs font-semibold text-stone-600 block mb-1">Bulk Discount (Rs.)</label><input type="number" min="0" name="bulkDiscountAmount" value="${editing?.bulkDiscountAmount ?? 0}" class="w-full px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg" /></div>
             </div>
             <div><label class="text-xs font-semibold text-stone-600 block mb-1">Description</label><textarea name="description" rows="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none">${escapeHTML(editing?.description || "")}</textarea></div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Product</button>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">${editing ? "Update Product" : "Save Product"}</button>
+              ${editing ? `<button type="button" onclick="cancelEditProduct()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold">Cancel</button>` : ""}
+            </div>
           </form>
           <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-stone-200 space-y-2.5">
-            ${state.products.map((p) => `
-              <div class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3">
+            <div class="flex items-center justify-between pb-1">
+              <p class="text-xs font-semibold text-stone-500">Drag &amp; drop products to reorder sequence</p>
+              <span class="text-[11px] font-semibold text-brand-800 bg-brand-50 px-2.5 py-0.5 rounded-full">${state.products.length} items</span>
+            </div>
+            ${state.products.map((p, idx) => `
+              <div draggable="true"
+                ondragstart="onProductDragStart(event, ${idx})"
+                ondragend="onProductDragEnd(event)"
+                ondragover="onProductDragOver(event)"
+                ondragleave="onProductDragLeave(event)"
+                ondrop="onProductDrop(event, ${idx})"
+                class="p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-3 bg-white cursor-grab active:cursor-grabbing transition-colors hover:border-brand-700/40">
                 <div class="flex items-center gap-3 min-w-0">
-                  <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-10 aspect-[3/4] rounded-lg object-cover bg-stone-100 shrink-0" />
+                  <span class="text-stone-400 hover:text-brand-900 shrink-0" title="Drag to reorder"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
+                  <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-10 aspect-[3/4] rounded-lg object-cover bg-stone-100 shrink-0 pointer-events-none" />
                   <div class="min-w-0"><p class="font-semibold text-sm truncate">${escapeHTML(p.name)}</p><p class="text-xs text-stone-500">${escapeHTML(p.category)} · ${formatPKR(p.variations?.[0]?.price || 0)}</p></div>
                 </div>
                 <div class="flex gap-1.5 shrink-0">
-                  <button type="button" onclick="state.editingProductId='${p.id}'; state.draftProductVariants=[]; renderAdminContent();" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 text-xs font-semibold">Edit</button>
+                  <button type="button" onclick="editAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 text-xs font-semibold">Edit</button>
                   <button type="button" onclick="deleteAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-semibold">Delete</button>
                 </div>
               </div>`).join("")}
