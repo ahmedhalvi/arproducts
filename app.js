@@ -129,9 +129,10 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
-      if (parsed.currentUser) state.currentUser = parsed.currentUser;
-      state.isAdmin = Boolean(parsed.isAdmin);
-      state.isSuperUser = Boolean(parsed.isSuperUser);
+      state.currentUser = null;
+      state.isAdmin = false;
+      state.isSuperUser = false;
+      saveSession();
     } catch (_) {}
   }
 
