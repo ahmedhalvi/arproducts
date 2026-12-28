@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AR Products - Organic Pakistani Store</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "system-ui", "sans-serif"],
+            nav: ["Plus Jakarta Sans", "Inter", "system-ui", "sans-serif"],
+            display: ["Fraunces", "Georgia", "serif"]
+          },
+          colors: {
+            cream: "#FAF7F2",
+            brand: {
+              50: "#ECFDF5",
+              100: "#D1FAE5",
+              700: "#047857",
+              800: "#065F46",
+              900: "#064E3B",
+              950: "#022C22"
+            },
+            accent: {
+              400: "#FBBF24",
+              500: "#F59E0B",
+              600: "#D97706"
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { background-color: #FAF7F2; color: #1c1917; font-family: "Inter", system-ui, sans-serif; }
+    .font-display { font-family: "Fraunces", Georgia, serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideLeft {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes kenBurnsSlow {
+      0% { transform: scale(1) translate3d(0, 0, 0); }
+      50% { transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
+      100% { transform: scale(1) translate3d(0, 0, 0); }
+    }
+    @keyframes swaySlow {
+      0%, 100% { transform: rotate(-2.5deg); }
+      50% { transform: rotate(3.2deg); }
+    }
+    @keyframes swayMedium {
+      0%, 100% { transform: rotate(3.5deg); }
+      50% { transform: rotate(-3.5deg); }
+    }
+    @keyframes swayFast {
+      0%, 100% { transform: rotate(-4deg); }
+      50% { transform: rotate(4.5deg); }
+    }
+    @keyframes floatPollen {
+      0% { transform: translateY(0px) translateX(0px); opacity: 0; }
+      20% { opacity: 0.75; }
+      80% { opacity: 0.55; }
+      100% { transform: translateY(-90px) translateX(45px); opacity: 0; }
+    }
+    .animate-fade-in { animation: fadeIn 0.25s ease-out forwards; }
+    .animate-slide-left { animation: slideLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .animate-ken-burns { animation: kenBurnsSlow 28s ease-in-out infinite; }
+    .sway-slow { transform-origin: bottom center; animation: swaySlow 7.5s ease-in-out infinite; }
+    .sway-medium { transform-origin: bottom center; animation: swayMedium 5.6s ease-in-out infinite; }
+    .sway-fast { transform-origin: bottom center; animation: swayFast 4.2s ease-in-out infinite; }
+    .pollen-dot {
+      position: absolute;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(254, 243, 199, 0.95) 0%, rgba(245, 158, 11, 0.35) 70%, transparent 100%);
+      pointer-events: none;
+      animation: floatPollen linear infinite;
+    }
+    .group:hover .shop-dropdown,
+    .shop-dropdown.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .drag-over { outline: 2px dashed #064e3b; background: #ecfdf5 !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-brand-900 selection:text-white">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+      <a href="#top" class="flex items-center gap-3 shrink-0">
+        <div id="header-logo-container" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-brand-900 text-accent-400 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+          <i data-lucide="sprout" class="w-6 h-6"></i>
+        </div>
+        <div class="leading-tight">
+          <span id="header-brand-name" class="font-display text-lg sm:text-xl font-bold text-brand-900 block tracking-tight">AR Products</span>
+          <span class="font-nav text-[10px] tracking-[0.2em] uppercase text-stone-500 font-semibold">Pure &amp; Organic</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 font-nav text-[13px] font-semibold tracking-[0.01em] text-stone-700">
+        <a href="#top" class="hover:text-brand-900 transition-colors">Home</a>
+        <div class="relative group">
+          <button type="button" onclick="toggleShopDropdown(event)" class="inline-flex items-center gap-1 hover:text-brand-900 transition-colors py-2">
+            Shop <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </button>
+          <div id="shop-dropdown-menu" class="shop-dropdown invisible opacity-0 translate-y-2 transition-all duration-200 absolute left-0 top-full w-60 bg-white rounded-2xl shadow-xl border border-stone-200 p-2 z-50">
+            <div id="shop-dropdown-items" class="space-y-0.5"></div>
+          </div>
+        </div>
+        <a href="#about" class="hover:text-brand-900 transition-colors">About Us</a>
+        <a href="#reviews" class="hover:text-brand-900 transition-colors">Reviews</a>
+        <a href="#contact" class="hover:text-brand-900 transition-colors">Contact</a>
+      </nav>
+
+      <div class="flex items-center gap-2 font-nav">
+        <div class="hidden sm:flex items-center bg-stone-100 rounded-full px-3.5 py-2 border border-stone-200/80 focus-within:border-brand-700 focus-within:bg-white transition-all w-44 lg:w-56">
+          <i data-lucide="search" class="w-4 h-4 text-stone-400 mr-2 shrink-0"></i>
+          <input id="search-input" type="text" oninput="handleSearch(this.value)" placeholder="Search oils, spices..." class="bg-transparent text-xs sm:text-sm outline-none w-full text-stone-800 placeholder:text-stone-400" />
+        </div>
+        <button type="button" onclick="openAuthOrProfile()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold tracking-wide text-stone-800 transition-colors">
+          <i data-lucide="user" class="w-4 h-4 text-brand-800"></i>
+          <span id="header-account-label">Login / Account</span>
+        </button>
+        <button id="header-admin-logout-btn" type="button" onclick="logoutAdmin()" class="hidden items-center gap-1 px-3 py-2 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-700 transition-colors">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Logout</span>
+        </button>
+        <button type="button" onclick="openCart()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold tracking-wide shadow-sm transition-colors">
+          <i data-lucide="shopping-bag" class="w-4 h-4 text-accent-400"></i>
+          <span>Cart</span>
+          <span id="cart-badge" class="px-1.5 py-0.5 rounded-full bg-accent-500 text-brand-950 text-[11px] font-bold">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section with Animated Nature Scene -->
+  <section id="top" class="relative overflow-hidden bg-brand-950 text-white">
+    <div class="absolute inset-0 pointer-events-none overflow-hidden">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full object-cover animate-ken-burns opacity-95" aria-hidden="true">
+        <defs>
+          <linearGradient id="forestSky" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#042f24" />
+            <stop offset="48%" stop-color="#065f46" />
+            <stop offset="82%" stop-color="#92400e" />
+            <stop offset="100%" stop-color="#d97706" />
+          </linearGradient>
+          <radialGradient id="sunGlow" cx="76%" cy="22%" r="36%">
+            <stop offset="0%" stop-color="#fde68a" stop-opacity="0.72" />
+            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#022c22" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="1600" height="900" fill="url(#forestSky)" />
+        <rect width="1600" height="900" fill="url(#sunGlow)" />
+        <path d="M0 540 Q320 430 680 510 T1600 470 L1600 900 L0 900 Z" fill="#064e3b" opacity="0.62" />
+        <path d="M0 610 Q140 530 280 595 Q440 500 620 580 Q820 510 1040 590 Q1280 520 1600 600 L1600 900 L0 900 Z" fill="#03362a" opacity="0.82" />
+        <g fill="#022c22" opacity="0.85">
+          <polygon points="110,630 155,450 200,630" />
+          <polygon points="195,640 250,415 305,640" />
+          <polygon points="340,635 385,485 430,635" />
+          <polygon points="960,635 1015,440 1070,635" />
+          <polygon points="1110,645 1175,395 1240,645" />
+          <polygon points="1290,640 1350,460 1410,640" />
+          <polygon points="1430,635 1495,430 1560,635" />
+        </g>
+        <path d="M0 695 Q420 640 860 705 T1600 675 L1600 900 L0 900 Z" fill="#022c22" opacity="0.92" />
+      </svg>
+      <img
+        src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1800&q=80"
+        alt=""
+        onerror="this.style.display='none'"
+        class="absolute inset-0 w-full h-full object-cover opacity-75 animate-ken-burns"
+      />
+      <div class="absolute inset-0" style="background: linear-gradient(115deg, rgba(2,44,34,0.62) 0%, rgba(6,78,59,0.34) 55%, rgba(2,44,34,0.58) 100%);"></div>
+      <div id="hero-pollen-layer" class="absolute inset-0"></div>
+      <div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-brand-950/95 via-brand-900/50 to-transparent"></div>
+      <div id="hero-swaying-crops" class="absolute inset-x-0 bottom-0 h-24"></div>
+    </div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-7 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-xs font-medium text-amber-200">
+          <span class="w-2 h-2 rounded-full bg-accent-400"></span>
+          100% Pure &amp; Authentic Pakistani Quality
+        </div>
+        <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight">
+          Nature&rsquo;s Finest <span class="text-accent-400">Herbal Oils</span>, Spices &amp; Pickles
+        </h1>
+        <p id="hero-subtitle" class="text-base sm:text-lg text-stone-200/90 max-w-xl leading-relaxed">
+          Handcrafted organic remedies, freshly ground aromatic masalas, traditional homemade achaar, and ready-to-cook frozen delicacies delivered straight to your doorstep.
+        </p>
+        <div class="flex flex-wrap items-center gap-3.5">
+          <a href="#catalog" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-accent-600 hover:bg-accent-500 text-white font-semibold text-sm shadow-lg transition-all">
+            Shop Collection <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a href="#about" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm backdrop-blur-sm transition-all">
+            Our Promise
+          </a>
+        </div>
+        <div class="grid grid-cols-3 gap-4 pt-4 border-t border-white/15 max-w-md">
+          <div>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-accent-400">100%</p>
+            <p class="text-xs text-stone-300">Pure Ingredients</p>
+          </div>
+          <div>
+            <p id="hero-categories-count" class="font-display text-2xl sm:text-3xl font-bold text-white">4+</p>
+            <p class="text-xs text-stone-300">Core Categories</p>
+          </div>
+          <div>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-accent-400">Fast</p>
+            <p class="text-xs text-stone-300">Nationwide Delivery</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div id="hero-category-cards" class="grid grid-cols-2 gap-3.5 sm:gap-4"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Product Catalog -->
+  <main id="catalog" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-accent-600 mb-1">Our Collection</p>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-brand-900">Explore Pure Products</h2>
+      </div>
+      <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+    </div>
+    <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+  </main>
+
+  <!-- Why Choose Us -->
+  <section id="about" class="bg-white border-y border-stone-200/80 py-14 sm:py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <p id="about-eyebrow" class="text-xs font-bold uppercase tracking-[0.18em] text-accent-600 mb-1.5">Why Choose Us</p>
+        <h2 id="about-heading" class="font-display text-3xl sm:text-4xl font-bold text-brand-900">Crafted With Tradition &amp; Care</h2>
+      </div>
+      <div id="about-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+    </div>
+  </section>
+
+  <!-- Moderated Customer Reviews -->
+  <section id="reviews" class="relative overflow-hidden py-10 sm:py-12 border-b border-stone-200/80 bg-[#F6F2EA]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6 pb-5 border-b border-stone-200/90">
+        <div>
+          <p class="font-nav text-xs font-bold uppercase tracking-[0.2em] text-accent-600 mb-1.5">Community Feedback</p>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">Customer Reviews</h2>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1">Verified and anonymous reviews are checked by our team before publishing.</p>
+        </div>
+        <div id="reviews-summary-card" class="flex flex-wrap sm:flex-nowrap items-center gap-4 px-4 py-3 rounded-2xl bg-white border border-stone-200/90 shadow-xs self-start lg:self-auto">
+          <div>
+            <p class="font-nav text-[10px] uppercase tracking-[0.16em] font-semibold text-stone-400">Rating</p>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="reviews-avg-score" class="font-display text-3xl font-bold text-brand-900">5.0</span>
+              <span id="reviews-avg-stars" class="text-accent-500 text-sm tracking-tight">★★★★★</span>
+            </div>
+          </div>
+          <div class="h-10 w-px bg-stone-200"></div>
+          <div id="reviews-breakdown" class="space-y-1 min-w-[132px] text-[10px] text-stone-500"></div>
+          <div class="h-10 w-px bg-stone-200 hidden sm:block"></div>
+          <div class="text-xs text-stone-600 font-nav">
+            <p id="reviews-total-count" class="font-bold text-stone-900">0 Reviews</p>
+            <p class="text-stone-400">Moderated</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div id="approved-reviews-list" class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+        <form onsubmit="submitReview(event)" class="lg:col-span-4 bg-white p-5 rounded-2xl border border-stone-200/90 shadow-xs space-y-3">
+          <div class="flex items-center justify-between pb-2 border-b border-stone-100">
+            <h3 class="font-display text-xl font-bold text-brand-900">Write a Review</h3>
+            <span class="font-nav text-[11px] font-semibold text-brand-800 bg-brand-50 px-2.5 py-0.5 rounded-full">Moderated</span>
+          </div>
+
+          <div>
+            <label class="font-nav text-xs font-semibold text-stone-600 block mb-1">Your Rating</label>
+            <input type="hidden" id="review-rating-input" name="rating" value="5" />
+            <div id="review-star-picker" class="flex items-center gap-1 flex-wrap">
+              <button type="button" onclick="setReviewRating(1)" data-star="1" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(2)" data-star="2" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(3)" data-star="3" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(4)" data-star="4" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <button type="button" onclick="setReviewRating(5)" data-star="5" class="w-8 h-8 rounded-lg border border-amber-300 bg-amber-50 text-amber-500 text-sm font-bold transition-all">★</button>
+              <span id="review-rating-label" class="ml-1 font-nav text-xs font-semibold text-stone-600">5 / 5 Excellent</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="font-nav text-xs font-semibold text-stone-600 block mb-1">Name <span class="text-stone-400 font-normal">(optional)</span></label>
+            <input id="review-name" name="name" placeholder="Anonymous" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none focus:border-brand-700 bg-stone-50/60 focus:bg-white transition-colors" />
+          </div>
+
+          <div>
+            <label class="font-nav text-xs font-semibold text-stone-600 block mb-1">Your Review *</label>
+            <textarea required name="comment" rows="2" placeholder="Share your experience with our oils, spices, or pickles..." class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none focus:border-brand-700 bg-stone-50/60 focus:bg-white transition-colors"></textarea>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-nav font-semibold text-sm transition-colors">Submit for Moderation</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer id="contact" class="bg-brand-950 text-stone-300 pt-14 pb-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-white/10">
+        <div class="space-y-3">
+          <h3 id="footer-brand-name" class="font-display text-2xl font-bold text-white">AR Products</h3>
+          <p class="text-sm text-stone-400 leading-relaxed">Authentic Pakistani herbal oils, stone-ground spices, homemade pickles, and frozen items.</p>
+          <div id="footer-social-icons" class="flex items-center gap-2.5 pt-1"></div>
+        </div>
+        <div class="space-y-2 text-sm">
+          <h4 class="font-semibold text-white uppercase tracking-wider text-xs mb-3">Contact Us</h4>
+          <p>WhatsApp: <span id="footer-whatsapp" class="text-accent-400 font-medium">+923001234567</span></p>
+          <p>Email: <span id="footer-email" class="text-stone-200">orders@arproducts.pk</span></p>
+          <p id="footer-address" class="text-stone-400">Shop 14, Organic Market, Karachi, Pakistan</p>
+        </div>
+        <div class="space-y-2 text-sm">
+          <h4 class="font-semibold text-white uppercase tracking-wider text-xs mb-3">Quick Links</h4>
+          <ul class="space-y-1.5">
+            <li><a href="#top" class="hover:text-accent-400 transition-colors">Home</a></li>
+            <li><a href="#catalog" class="hover:text-accent-400 transition-colors">Shop Collection</a></li>
+            <li><a href="#about" class="hover:text-accent-400 transition-colors">Why Choose Us</a></li>
+            <li><a href="#reviews" class="hover:text-accent-400 transition-colors">Customer Reviews</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
+        <p>&copy; <span id="footer-year">2026-27</span> 9ScaleDigital. <span id="footer-copy-brand">AR Products</span>. All rights reserved.</p>
+        <p>Cash on Delivery &amp; WhatsApp Order Support</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Product Detail Modal -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeProductModal()">
+    <div id="product-modal-content" class="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2 animate-fade-in"></div>
+  </div>
+
+  <!-- Slide-Over Cart & Checkout Drawer -->
+  <div id="cart-drawer" class="fixed inset-0 z-50 hidden justify-end bg-black/55 backdrop-blur-xs" onclick="if(event.target===this) closeCart()">
+    <div class="w-full max-w-lg bg-white h-full flex flex-col shadow-2xl animate-slide-left">
+      <div class="px-5 py-4 bg-brand-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shopping-bag" class="w-5 h-5 text-accent-400"></i>
+          <h3 id="cart-drawer-title" class="font-display text-lg font-bold">Your Cart</h3>
+        </div>
+        <button type="button" onclick="closeCart()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="cart-drawer-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+      <div id="cart-drawer-footer" class="p-5 border-t border-stone-200 bg-cream space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Auth / User Profile Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeAuthModal()">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-fade-in">
+      <div class="px-6 py-4 bg-brand-900 text-white flex items-center justify-between">
+        <h3 id="auth-modal-title" class="font-display text-lg font-bold">Account</h3>
+        <button type="button" onclick="closeAuthModal()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="auth-modal-body" class="p-6 max-h-[82vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Admin / SuperUser Panel Modal -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-2 sm:p-4" onclick="if(event.target===this) closeAdminPanel()">
+    <div class="bg-cream rounded-3xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-fade-in">
+      <div class="px-6 py-4 bg-brand-950 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shield-check" class="w-5 h-5 text-accent-400"></i>
+          <h3 id="admin-panel-heading" class="font-display text-lg sm:text-xl font-bold">Admin Dashboard</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">Logout</button>
+          <button type="button" onclick="closeAdminPanel()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+      </div>
+
+      <div class="bg-white border-b border-stone-200 px-4 sm:px-6 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+        <button id="admin-tab-products" type="button" onclick="switchAdminTab('products')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-brand-900 text-brand-900 flex items-center gap-2 whitespace-nowrap">Products</button>
+        <button id="admin-tab-categories" type="button" onclick="switchAdminTab('categories')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Categories <span id="admin-categories-count" class="px-1.5 py-0.5 rounded-full bg-stone-100 text-[11px]">0</span></button>
+        <button id="admin-tab-orders" type="button" onclick="switchAdminTab('orders')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Orders <span id="admin-orders-count" class="px-1.5 py-0.5 rounded-full bg-stone-100 text-[11px]">0</span></button>
+        <button id="admin-tab-promotions" type="button" onclick="switchAdminTab('promotions')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Promotions</button>
+        <button id="admin-tab-reviews" type="button" onclick="switchAdminTab('reviews')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Reviews <span id="admin-pending-reviews-count" class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px]">0</span></button>
+        <button id="admin-tab-users" type="button" onclick="switchAdminTab('users')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Users <span id="admin-users-count" class="px-1.5 py-0.5 rounded-full bg-stone-100 text-[11px]">0</span></button>
+        <button id="admin-tab-settings" type="button" onclick="switchAdminTab('settings')" class="px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap">Settings &amp; Social</button>
+      </div>
+
+      <div id="admin-content" class="flex-1 overflow-y-auto p-4 sm:p-6"></div>
+    </div>
+  </div>
+
+  <!-- Drive Media Picker Modal -->
+  <div id="drive-media-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4" onclick="if(event.target===this) closeDriveMediaModal()">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl animate-fade-in">
+      <div class="px-5 py-4 bg-brand-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-display text-lg font-bold">Google Drive <span class="text-accent-400">AR_Products_Media</span></h3>
+          <p class="text-[11px] text-emerald-100/80">Click any uploaded image to link it directly</p>
+        </div>
+        <button type="button" onclick="closeDriveMediaModal()" class="p-1.5 rounded-lg hover:bg-white/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="drive-media-grid" class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 bg-cream flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Custom Delete Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/65 backdrop-blur-xs p-4" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-fade-in">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="font-display text-lg font-bold text-stone-900">Confirm Delete</h4>
+          <p id="confirm-modal-message" class="text-xs text-stone-600 mt-0.5">Are you sure you want to delete this item?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700">Cancel</button>
+        <button id="confirm-modal-yes-btn" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-semibold text-white">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Product Share Modal -->
+  <div id="share-modal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeShareModal()">
+    <div id="share-modal-content" class="bg-white rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl animate-fade-in"></div>
+  </div>
+
+  <!-- Floating Contact on WhatsApp Button -->
+  <a id="floating-whatsapp-btn" href="https://wa.me/923001234567" target="_blank" rel="noopener noreferrer" title="Contact on WhatsApp" aria-label="Contact on WhatsApp" class="fixed bottom-4 left-4 z-40 w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shadow-lg border border-emerald-400/40 transition-transform hover:scale-105">
+    <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.33-1.66a11.88 11.88 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.8h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.76.98 1-3.66-.24-.38a9.87 9.87 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.89-9.89 9.89zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>
+  </a>
+
+  <!-- Migration-Ready Frontend Modules -->
+  <script src="./config.js"></script>
+  <script src="./api.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
