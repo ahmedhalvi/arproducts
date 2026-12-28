@@ -1,16 +1,6 @@
 /**
  * AR Products - Storefront & Admin Application (app.js)
- *
- * Architectural Overview:
- *  - Reads/writes Products, Categories, Promotions, Reviews, Settings, and Orders
- *    through `window.AR_API` (Google Apps Script + Sheets + Drive now, REST API later).
- *  - Keeps only lightweight cart & session cache in localStorage for instant UX.
- *  - Enforces per-variant stock quantities, out-of-stock protection, and auto-deduction
- *    on order placement.
- *  - Supports Google Drive image uploads (`AR_Products_Media`) + Drive Media Picker
- *    modal for Products, Categories, and Logo.
  */
-
 (function () {
   "use strict";
 
@@ -78,8 +68,6 @@
     isSyncing: false
   };
 
-  /* -------------------- Utilities -------------------- */
-
   function escapeHTML(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -121,8 +109,6 @@
       window.lucide.createIcons();
     }
   }
-
-  /* -------------------- Session & Backend Sync -------------------- */
 
   function loadSession() {
     try {
@@ -168,7 +154,7 @@
       const seen = new Set();
       state.orders = store.orders
         .map(normalizeOrder)
-        .filter((o, idx) => {
+        .filter((o) => {
           const key = String(o.id || "").trim();
           if (!key || key === "ORD-UNKNOWN") {
             return Number(o.total) > 0 || (o.items && o.items.length > 0) || Boolean(o.customer?.fullName);
@@ -202,8 +188,6 @@
     }
   }
 
-  /* -------------------- Confirm Modal -------------------- */
-
   function openConfirmModal(message, onConfirm) {
     state.pendingDeleteCallback = onConfirm;
     const msgEl = document.getElementById("confirm-modal-message");
@@ -226,8 +210,6 @@
     const modal = document.getElementById("confirm-modal");
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
   };
-
-  /* -------------------- Cart & Stock Calculations -------------------- */
 
   function calculateCartTotals() {
     const subtotal = state.cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1), 0);
@@ -271,8 +253,6 @@
 
     return { subtotal, totalUnits, bulkDiscount, freeGifts, delivery, isFreeDelivery, grandTotal: afterDiscount + delivery };
   }
-
-  /* -------------------- Navigation & Search -------------------- */
 
   window.toggleShopDropdown = function (e) {
     e.stopPropagation();
@@ -328,8 +308,6 @@
     const visibleUsers = state.isSuperUser ? state.users : state.users.filter((u) => u.role !== "superuser");
     setTxt("admin-users-count", visibleUsers.length);
   }
-
-  /* -------------------- Rendering Storefront -------------------- */
 
   function renderHeaderAndFooter() {
     const s = state.settings;
@@ -505,8 +483,6 @@
     refreshIcons();
   }
 
-  /* -------------------- Product Detail & Share Modals -------------------- */
-
   function getProductShareData(prod) {
     const v = prod.variations?.[0] || { label: "Standard", price: 0 };
     const baseUrl = window.location.href.split("#")[0];
@@ -649,8 +625,6 @@
       </div>`;
     refreshIcons();
   }
-
-  /* -------------------- Cart & Checkout -------------------- */
 
   window.quickAddProduct = function (productId) {
     const prod = state.products.find((p) => p.id === productId);
@@ -954,8 +928,6 @@
     }
   };
 
-  /* -------------------- Auth & Profile -------------------- */
-
   window.openAuthOrProfile = function () {
     if (state.isSuperUser || state.isAdmin) return openAdminPanel();
     state.captchaA = Math.floor(2 + Math.random() * 7);
@@ -1192,8 +1164,6 @@
     showToast("Logged out.");
   };
 
-  /* -------------------- Google Drive Media Upload & Picker -------------------- */
-
   window.handleDriveImageUpload = function (inputEl, targetInputId) {
     const file = inputEl.files && inputEl.files[0];
     if (!file) return;
@@ -1273,8 +1243,6 @@
     const modal = document.getElementById("drive-media-modal");
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
   };
-
-  /* -------------------- Admin Panel -------------------- */
 
   function openAdminPanel() {
     const heading = document.getElementById("admin-panel-heading");
@@ -1550,10 +1518,24 @@
   };
 
   window.toggleUserActive = async function (userId) {
-    await window.AR_API.toggleUserActive(userId);
-    await hydrateFromBackend();
-    renderAdminContent();
-    showToast("User status updated.");
+    const target = state.users.find((u) => String(u.id) === String(userId));
+    const currentActive = target ? (target.active !== false && String(target.active).toLowerCase() !== "false") : true;
+    const nextActive = !currentActive;
+    if (target) {
+      target.active = nextActive;
+      renderAdminContent();
+    }
+    const res = await window.AR_API.toggleUserActive(userId);
+    if (res && res.ok) {
+      const confirmed = typeof res.active === "boolean" ? res.active : nextActive;
+      if (target) target.active = confirmed;
+      renderAdminContent();
+      showToast(confirmed ? "User set to Active." : "User set to Inactive.");
+    } else {
+      await hydrateFromBackend();
+      renderAdminContent();
+      showToast(res?.error || "Could not update user status.");
+    }
   };
 
   window.saveAdminSettings = async function (e) {
@@ -1663,6 +1645,7 @@
               return (uEmail && oEmail && uEmail === oEmail) || (uPhone && oPhone && uPhone === oPhone);
             });
             const isInactive = u.active === false || String(u.active).toLowerCase() === "false";
+            const memberSince = String(u.createdAt || "—").replace(/^"+|"+$/g, "").slice(0, 10) || "—";
             return `
             <div class="p-3.5 rounded-xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div class="space-y-1">
@@ -1675,7 +1658,7 @@
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-600 pt-0.5">
                   <span><strong>Phone:</strong> ${escapeHTML(u.phone || "—")}</span>
                   <span><strong>Total Orders:</strong> ${userOrders.length}</span>
-                  <span><strong>Member Since:</strong> ${escapeHTML(u.createdAt || "—")}</span>
+                  <span><strong>Member Since:</strong> ${escapeHTML(memberSince)}</span>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -1783,8 +1766,6 @@
     }
     refreshIcons();
   }
-
-  /* -------------------- Reviews & Hero Animations -------------------- */
 
   function renderReviewsSection() {
     const list = document.getElementById("approved-reviews-list");
