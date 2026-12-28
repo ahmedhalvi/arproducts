@@ -1045,6 +1045,7 @@
 
   window.sendDemoOtp = async function () {
     const email = String(document.getElementById("reg-email")?.value || "").trim();
+    const name = String(document.querySelector('#auth-modal-body form input[name="name"]')?.value || "Valued Customer").trim();
     if (!email) return showToast("Please enter your email first.");
     state.otpSentCode = String(Math.floor(100000 + Math.random() * 900000));
     const hint = document.getElementById("reg-otp-hint");
@@ -1057,7 +1058,7 @@
 
     try {
       if (window.AR_API && typeof window.AR_API.sendOtp === "function") {
-        const res = await window.AR_API.sendOtp(email, state.otpSentCode);
+        const res = await window.AR_API.sendOtp(email, state.otpSentCode, name);
         if (res && res.ok) {
           if (hint) hint.innerHTML = `Verification code sent to <strong>${escapeHTML(email)}</strong>.`;
           showToast("Verification email sent!");
@@ -1066,8 +1067,8 @@
       }
     } catch (_) {}
 
-    if (hint) hint.innerHTML = `Email service not configured yet. Demo OTP for <strong>${escapeHTML(email)}</strong>: <strong>${state.otpSentCode}</strong>`;
-    showToast("Demo OTP generated (no email sent).");
+    if (hint) hint.innerHTML = `Could not send email. Please check Apps Script deployment &amp; permissions.`;
+    showToast("Email sending failed. Re-deploy Apps Script.");
   };
 
   window.handleRegisterSubmit = async function (e) {
