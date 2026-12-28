@@ -1116,22 +1116,104 @@
     if (!body) return;
 
     if (state.currentUser) {
-      if (title) title.textContent = "My Orders & Profile";
+      if (title) title.textContent = "My Account";
       const u = state.currentUser;
-      const myOrders = state.orders.filter((o) =>
-        (u.email && o.customer?.email?.toLowerCase() === u.email.toLowerCase()) ||
-        (u.phone && o.customer?.phone === u.phone)
-      );
+      const userEmail = String(u.email || "").trim().toLowerCase();
+      const userPhone = String(u.phone || "").replace(/\D/g, "");
+      const allMyOrders = (state.orders || []).filter((raw) => {
+        const o = normalizeOrder(raw);
+        const c = o.customer || {};
+        const cEmail = String(c.email || "").trim().toLowerCase();
+        const cPhone = String(c.phone || "").replace(/\D/g, "");
+        return (userEmail && cEmail && cEmail === userEmail) || (userPhone && cPhone && cPhone === userPhone);
+      }).map(normalizeOrder);
+
+      const filter = state.userOrderFilter || "All";
+      const myOrders = filter === "All"
+        ? allMyOrders
+        : allMyOrders.filter((o) => String(o.status || "Pending").toLowerCase() === filter.toLowerCase());
+
+      const totalSpent = allMyOrders
+        .filter((o) => !String(o.status || "").toLowerCase().includes("cancel"))
+        .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+
+      const addressText = [u.address, u.area, u.city].filter(Boolean).join(", ") || "-";
+
       body.innerHTML = `
         <div class="space-y-4 text-sm">
-          <div class="p-4 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-between">
-            <div><p class="font-bold text-brand-900">${escapeHTML(u.name)}</p><p class="text-xs text-stone-600">${escapeHTML(u.email)}</p></div>
-            <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-semibold">Sign Out</button>
+          <div class="p-4 rounded-2xl bg-cream border border-stone-200 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-full bg-brand-900 text-accent-400 flex items-center justify-center text-xl font-bold shrink-0">
+                ${escapeHTML(u.avatar || "🌿")}
+              </div>
+              <div class="min-w-0">
+                <p class="font-display font-bold text-brand-900 text-base truncate">${escapeHTML(u.name || "Customer")}</p>
+                <p class="text-xs text-stone-500 truncate">${escapeHTML(u.email || "")}</p>
+              </div>
+            </div>
+            <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 shrink-0">
+              Sign Out
+            </button>
           </div>
-          <div class="space-y-2 max-h-60 overflow-y-auto">
-            ${myOrders.length === 0 ? `<p class="text-xs text-stone-500">No orders yet.</p>` : myOrders.map((o) => `
-              <div class="p-3 rounded-xl border border-stone-200 text-xs flex justify-between"><span><strong>${escapeHTML(o.id)}</strong> · ${formatPKR(o.total)}</span><span class="font-semibold text-brand-900">${escapeHTML(o.status)}</span></div>
-            `).join("")}
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-xl bg-brand-50/70 border border-brand-200/70">
+              <p class="text-[11px] font-semibold text-stone-500">Total Orders</p>
+              <p class="font-display text-xl font-bold text-brand-900">${allMyOrders.length}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
+              <p class="text-[11px] font-semibold text-stone-500">Total Spent</p>
+              <p class="font-display text-xl font-bold text-brand-900">${formatPKR(totalSpent)}</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-stone-200 p-4 space-y-2 text-xs bg-white">
+            <h4 class="font-nav font-bold uppercase tracking-wider text-stone-500 mb-1.5">Registration Profile</h4>
+            <div class="flex justify-between gap-2"><span class="text-stone-500">Phone</span><span class="font-semibold text-stone-800">${escapeHTML(u.phone || "-")}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-stone-500">City</span><span class="font-semibold text-stone-800">${escapeHTML(u.city || "-")}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-stone-500">Area</span><span class="font-semibold text-stone-800">${escapeHTML(u.area || "-")}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-stone-500">Address</span><span class="font-semibold text-stone-800 text-right">${escapeHTML(addressText)}</span></div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h4 class="font-nav text-xs font-bold uppercase tracking-wider text-stone-500">Order History</h4>
+              <div class="flex items-center gap-1">
+                ${["All", "Pending", "Confirmed", "Delivered"].map((st) => `
+                  <button type="button" onclick="state.userOrderFilter='${st}'; renderAuthModal();" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${filter === st ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-600 border-stone-200 hover:border-brand-700"}">${st}</button>
+                `).join("")}
+              </div>
+            </div>
+
+            ${
+              myOrders.length
+                ? `<div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                    ${myOrders.map((o) => {
+                      const stLower = String(o.status || "Pending").toLowerCase();
+                      const badgeCls = stLower.includes("deliver")
+                        ? "bg-emerald-100 text-emerald-800"
+                        : stLower.includes("confirm")
+                          ? "bg-blue-100 text-blue-800"
+                          : "bg-amber-100 text-amber-800";
+                      const itemsSummary = (o.items || []).map((it) => `${escapeHTML(it.name || "Item")} (${escapeHTML(it.variationLabel || "Standard")}) ×${Number(it.qty) || 1}`).join(", ");
+                      return `
+                        <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70 text-xs space-y-1.5">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-stone-900">${escapeHTML(o.id)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeCls}">${escapeHTML(o.status || "Pending")}</span>
+                          </div>
+                          <p class="text-[11px] text-stone-500">${escapeHTML(o.date || "—")} · ${(o.items || []).length} item(s)</p>
+                          ${itemsSummary ? `<p class="text-[11px] text-stone-700 leading-relaxed">${itemsSummary}</p>` : ""}
+                          <div class="flex items-center justify-between pt-1 border-t border-stone-200/70">
+                            <span class="text-[11px] text-stone-500">COD Total</span>
+                            <span class="font-bold text-brand-900">${formatPKR(o.total || 0)}</span>
+                          </div>
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>`
+                : `<p class="text-xs text-stone-500 bg-stone-50 border border-dashed border-stone-300 rounded-xl p-4 text-center">No ${escapeHTML(filter.toLowerCase())} orders found.</p>`
+            }
           </div>
         </div>`;
       return;
