@@ -1421,6 +1421,20 @@
     const now = new Date();
     const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
+    const extractMonthKey = (rawDate) => {
+      if (!rawDate) return "";
+      const str = String(rawDate).trim();
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})/);
+      if (isoMatch) return `${isoMatch[1]}-${String(isoMatch[2]).padStart(2, "0")}`;
+      const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (dmyMatch) return `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, "0")}`;
+      const parsed = new Date(str);
+      if (!Number.isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`;
+      }
+      return "";
+    };
+
     let totalRevenue = 0;
     let mtdRevenue = 0;
     const totalOrders = orders.length;
@@ -1431,7 +1445,7 @@
     orders.forEach((o) => {
       const status = String(o.status || "Pending").toLowerCase();
       const amount = Number(o.total) || 0;
-      const dateStr = String(o.date || "");
+      const orderMonthKey = extractMonthKey(o.date);
       const isDelivered = status.includes("deliver") || status.includes("complet");
 
       if (isDelivered) deliveredOrders += 1;
@@ -1439,7 +1453,7 @@
 
       if (status !== "cancelled" && status !== "canceled") {
         totalRevenue += amount;
-        if (dateStr.startsWith(currentMonthKey)) mtdRevenue += amount;
+        if (orderMonthKey === currentMonthKey) mtdRevenue += amount;
       }
 
       (o.items || []).forEach((item) => {
