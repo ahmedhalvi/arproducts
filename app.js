@@ -1013,30 +1013,30 @@ async function shareProductNative(productId) {
           <div class="flex justify-between gap-2"><span class="text-stone-500">Address</span><span class="font-semibold text-stone-800 text-right">${escapeHTML(user.address || "-")}</span></div>
         </div>
 
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h4 class="font-nav font-bold uppercase tracking-wider text-xs text-stone-500">Order History</h4>
-            <span class="px-2 py-0.5 rounded-full bg-brand-50 text-brand-900 text-[11px] font-bold">${myOrders.length}</span>
-          </div>
-          ${
-            myOrders.length
-              ? myOrders.map((o) => `
-                  <div class="p-3.5 rounded-2xl border border-stone-200 bg-white space-y-1.5 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-bold text-stone-900">${escapeHTML(o.id || "Order")}</span>
-                      <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold">${escapeHTML(o.status || "Pending")}</span>
-                    </div>
-                    <p class="text-stone-500">${escapeHTML(String(o.date || "").slice(0, 10))} • ${(o.items || []).length} item(s)</p>
-                    <p class="font-bold text-brand-900">${formatPKR(o.total || 0)}</p>
-                  </div>
-                `).join("")
-              : `<p class="text-xs text-stone-500 p-4 rounded-2xl bg-stone-50 border border-stone-200 text-center">No orders placed with this account yet.</p>`
-          }
-        </div>
-      </div>
-    `;
-    modal.classList.remove("hidden");
-    modal.classList.add("flex");
+  window.switchAdminTab = function (tab) {
+    state.adminTab = tab;
+    const tabs = ["products", "categories", "orders", "promotions", "reviews", "users", "analytics", "settings"];
+    tabs.forEach((t) => {
+      const btn = document.getElementById(`admin-tab-${t}`);
+      if (!btn) return;
+      if (t === tab) {
+        btn.classList.add("border-brand-900", "text-brand-900");
+        btn.classList.remove("border-transparent", "text-stone-500");
+      } else {
+        btn.classList.remove("border-brand-900", "text-brand-900");
+        btn.classList.add("border-transparent", "text-stone-500");
+      }
+    });
+    const container = document.getElementById("admin-content");
+    if (!container) return;
+    if (tab === "products") renderAdminProductsTab(container);
+    else if (tab === "categories") renderAdminCategoriesTab(container);
+    else if (tab === "orders") renderAdminOrdersTab(container);
+    else if (tab === "promotions") renderAdminPromotionsTab(container);
+    else if (tab === "reviews") renderAdminReviewsTab(container);
+    else if (tab === "users") renderAdminUsersTab(container);
+    else if (tab === "analytics") renderAdminAnalyticsTab(container);
+    else if (tab === "settings") renderAdminSettingsTab(container);
     refreshIcons();
   };
   function computeStoreAnalytics() {
@@ -1161,7 +1161,6 @@ async function shareProductNative(productId) {
       </div>
     `;
   }
-
   window.closeAuthModal = function () {
     const modal = document.getElementById("auth-modal");
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
