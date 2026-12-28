@@ -961,13 +961,206 @@ async function shareProductNative(productId) {
 
   window.openAuthOrProfile = function () {
     if (state.isSuperUser || state.isAdmin) return openAdminPanel();
-    state.captchaA = Math.floor(2 + Math.random() * 7);
-    state.captchaB = Math.floor(2 + Math.random() * 7);
-    state.otpSentCode = "";
-    renderAuthModal();
+
     const modal = document.getElementById("auth-modal");
-    if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+    const title = document.getElementById("auth-modal-title");
+    const body = document.getElementById("auth-modal-body");
+    if (!modal || !title || !body) return;
+
+    const user = state.currentUser;
+    if (!user) {
+      state.captchaA = Math.floor(2 + Math.random() * 7);
+      state.captchaB = Math.floor(2 + Math.random() * 7);
+      state.otpSentCode = "";
+      renderAuthModal();
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      return;
+    }
+
+    const userEmail = String(user.email || "").trim().toLowerCase();
+    const userPhone = String(user.phone || "").replace(/\D/g, "");
+    const myOrders = (state.orders || []).filter((o) => {
+      const c = o.customer || {};
+      const cEmail = String(c.email || "").trim().toLowerCase();
+      const cPhone = String(c.phone || "").replace(/\D/g, "");
+      return (userEmail && cEmail === userEmail) || (userPhone && cPhone && cPhone === userPhone);
+    });
+
+    title.textContent = "My Account";
+    body.innerHTML = `
+      <div class="space-y-5">
+        <div class="p-4 rounded-2xl bg-cream border border-stone-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-full bg-brand-900 text-accent-400 flex items-center justify-center text-lg font-bold shrink-0">
+              ${escapeHTML(user.avatar || "🌿")}
+            </div>
+            <div class="min-w-0">
+              <p class="font-display font-bold text-brand-900 truncate">${escapeHTML(user.name || "Customer")}</p>
+              <p class="text-xs text-stone-500 truncate">${escapeHTML(user.email || "")}</p>
+            </div>
+          </div>
+          <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 shrink-0">
+            Logout
+          </button>
+        </div>
+
+        <div class="rounded-2xl border border-stone-200 p-4 space-y-2 text-xs">
+          <h4 class="font-nav font-bold uppercase tracking-wider text-stone-500 mb-2">Registration Profile</h4>
+          <div class="flex justify-between gap-2"><span class="text-stone-500">Phone</span><span class="font-semibold text-stone-800">${escapeHTML(user.phone || "-")}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-stone-500">City</span><span class="font-semibold text-stone-800">${escapeHTML(user.city || "-")}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-stone-500">Area</span><span class="font-semibold text-stone-800">${escapeHTML(user.area || "-")}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-stone-500">Address</span><span class="font-semibold text-stone-800 text-right">${escapeHTML(user.address || "-")}</span></div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="font-nav font-bold uppercase tracking-wider text-xs text-stone-500">Order History</h4>
+            <span class="px-2 py-0.5 rounded-full bg-brand-50 text-brand-900 text-[11px] font-bold">${myOrders.length}</span>
+          </div>
+          ${
+            myOrders.length
+              ? myOrders.map((o) => `
+                  <div class="p-3.5 rounded-2xl border border-stone-200 bg-white space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-bold text-stone-900">${escapeHTML(o.id || "Order")}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold">${escapeHTML(o.status || "Pending")}</span>
+                    </div>
+                    <p class="text-stone-500">${escapeHTML(String(o.date || "").slice(0, 10))} • ${(o.items || []).length} item(s)</p>
+                    <p class="font-bold text-brand-900">${formatPKR(o.total || 0)}</p>
+                  </div>
+                `).join("")
+              : `<p class="text-xs text-stone-500 p-4 rounded-2xl bg-stone-50 border border-stone-200 text-center">No orders placed with this account yet.</p>`
+          }
+        </div>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    refreshIcons();
   };
+  function computeStoreAnalytics() {
+    const orders = state.orders || [];
+    const reviews = state.reviews || [];
+    const now = new Date();
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    let totalRevenue = 0;
+    let mtdRevenue = 0;
+    let totalOrders = orders.length;
+    let deliveredOrders = 0;
+    let pendingOrders = 0;
+    const productSales = new Map();
+
+    orders.forEach((o) => {
+      const status = String(o.status || "Pending").toLowerCase();
+      const amount = Number(o.total) || 0;
+      const dateStr = String(o.date || "");
+      const isDelivered = status.includes("deliver") || status.includes("complet");
+
+      if (isDelivered) deliveredOrders += 1;
+      else pendingOrders += 1;
+
+      if (status !== "cancelled" && status !== "canceled") {
+        totalRevenue += amount;
+        if (dateStr.startsWith(currentMonthKey)) mtdRevenue += amount;
+      }
+
+      (o.items || []).forEach((item) => {
+        const key = String(item.productId || item.name || "Unknown");
+        const prev = productSales.get(key) || {
+          name: item.name || key,
+          units: 0,
+          revenue: 0
+        };
+        const qty = Number(item.qty) || 1;
+        const lineTotal = Number(item.lineTotal) || (Number(item.price) || 0) * qty;
+        prev.units += qty;
+        prev.revenue += lineTotal;
+        productSales.set(key, prev);
+      });
+    });
+
+    const topProducts = Array.from(productSales.values()).sort((a, b) => b.revenue - a.revenue);
+    const approvedReviews = reviews.filter((r) => r.status === "approved");
+    const pendingReviews = reviews.filter((r) => r.status !== "approved");
+    const avgRating = approvedReviews.length
+      ? (approvedReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / approvedReviews.length).toFixed(1)
+      : "0.0";
+
+    return {
+      currentMonthKey,
+      totalRevenue,
+      mtdRevenue,
+      totalOrders,
+      deliveredOrders,
+      pendingOrders,
+      topProducts,
+      totalReviews: reviews.length,
+      approvedCount: approvedReviews.length,
+      pendingCount: pendingReviews.length,
+      avgRating
+    };
+  }
+
+  function renderAdminAnalyticsTab(container) {
+    const a = computeStoreAnalytics();
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">MTD Sales (${a.currentMonthKey})</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.mtdRevenue)}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Total Revenue</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.totalRevenue)}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Orders (Delivered / Total)</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.deliveredOrders} <span class="text-sm font-normal text-stone-500">/ ${a.totalOrders}</span></p>
+            <p class="text-[11px] text-amber-700 mt-0.5">Pending / Active: ${a.pendingOrders}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Reviews Summary</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.avgRating} ★</p>
+            <p class="text-[11px] text-stone-500 mt-0.5">${a.approvedCount} Approved • ${a.pendingCount} Pending</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
+            <h4 class="font-display font-bold text-brand-900">Product-Wise Sales Breakdown</h4>
+            <span class="text-xs text-stone-500">${a.topProducts.length} product(s)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-stone-50 text-stone-500 uppercase">
+                <tr>
+                  <th class="px-5 py-3">Product</th>
+                  <th class="px-5 py-3 text-right">Units Sold</th>
+                  <th class="px-5 py-3 text-right">Revenue</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${
+                  a.topProducts.length
+                    ? a.topProducts.map((p) => `
+                        <tr>
+                          <td class="px-5 py-3 font-semibold text-stone-800">${escapeHTML(p.name)}</td>
+                          <td class="px-5 py-3 text-right text-stone-700">${p.units}</td>
+                          <td class="px-5 py-3 text-right font-bold text-brand-900">${formatPKR(p.revenue)}</td>
+                        </tr>
+                      `).join("")
+                    : `<tr><td colspan="3" class="px-5 py-6 text-center text-stone-400">No product sales recorded yet.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   window.closeAuthModal = function () {
     const modal = document.getElementById("auth-modal");
