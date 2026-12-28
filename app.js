@@ -598,7 +598,13 @@
         <div class="space-y-4">
           <div class="flex items-start justify-between gap-3">
             <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-900 text-xs font-semibold">${escapeHTML(prod.category)}</span>
-            <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openShareModal('${prod.id}')" title="Share product" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-stone-100 hover:bg-brand-50 text-stone-700 hover:text-brand-900 text-xs font-semibold transition-colors">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                <span>Share</span>
+              </button>
+              <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
           </div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">${escapeHTML(prod.name)}</h3>
           <p class="text-sm text-stone-600 leading-relaxed">${escapeHTML(prod.description || "")}</p>
@@ -800,25 +806,62 @@
     if (state.leafletMap) { try { state.leafletMap.remove(); } catch (_) {} state.leafletMap = null; }
     try {
       const { lat, lng } = state.checkoutCoords;
-      const map = window.L.map(el).setView([lat, lng], 13);
+      const map = window.L.map(el).setView([lat, lng], 14);
       window.L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(map);
       const marker = window.L.marker([lat, lng], { draggable: true }).addTo(map);
-      map.on("click", (ev) => { marker.setLatLng(ev.latlng); state.checkoutCoords = ev.latlng; });
-      marker.on("dragend", () => { state.checkoutCoords = marker.getLatLng(); });
+
+      const syncPin = (latlng) => {
+        state.checkoutCoords = { lat: latlng.lat, lng: latlng.lng };
+        marker.setLatLng(latlng);
+        reverseGeocodePin(latlng.lat, latlng.lng);
+      };
+
+      map.on("click", (ev) => syncPin(ev.latlng));
+      marker.on("dragend", () => syncPin(marker.getLatLng()));
       state.leafletMap = map;
       state.leafletMarker = marker;
+      setTimeout(() => map.invalidateSize(), 120);
     } catch (_) {}
+  }
+
+  async function reverseGeocodePin(lat, lng) {
+    const cityEl = document.getElementById("checkout-city");
+    const areaEl = document.getElementById("checkout-area");
+    const addrEl = document.getElementById("checkout-address");
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("Geocode failed");
+      const data = await res.json();
+      const a = data.address || {};
+      const city = a.city || a.town || a.state_district || a.county || "";
+      const area = a.suburb || a.neighbourhood || a.quarter || a.residential || a.hamlet || "";
+      const streetParts = [a.house_number, a.road || a.pedestrian, a.suburb, a.city].filter(Boolean);
+      const formatted = data.display_name || streetParts.join(", ");
+
+      if (cityEl && city && !cityEl.dataset.userEdited) cityEl.value = city;
+      if (areaEl && area) areaEl.value = area;
+      if (addrEl && formatted) addrEl.value = formatted;
+      showToast("Pin location & address updated.");
+    } catch (_) {
+      if (addrEl && !addrEl.value.trim()) {
+        addrEl.value = `Pinned Location (${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)})`;
+      }
+      showToast("Pin moved. Please verify address details.");
+    }
   }
 
   window.useCurrentLocationPin = function () {
     if (!navigator.geolocation) return showToast("GPS not supported.");
+    showToast("Fetching GPS location...");
     navigator.geolocation.getCurrentPosition((pos) => {
-      state.checkoutCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      state.checkoutCoords = coords;
       if (state.leafletMap && state.leafletMarker) {
-        state.leafletMarker.setLatLng([state.checkoutCoords.lat, state.checkoutCoords.lng]);
-        state.leafletMap.setView([state.checkoutCoords.lat, state.checkoutCoords.lng], 15);
+        state.leafletMarker.setLatLng([coords.lat, coords.lng]);
+        state.leafletMap.setView([coords.lat, coords.lng], 16);
       }
-      showToast("GPS pin updated.");
+      reverseGeocodePin(coords.lat, coords.lng);
     }, () => showToast("Could not read GPS location."));
   };
 
