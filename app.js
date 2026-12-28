@@ -165,7 +165,17 @@
     if (Array.isArray(store.products)) state.products = store.products;
     if (Array.isArray(store.promotions)) state.promotions = store.promotions;
     if (Array.isArray(store.reviews)) state.reviews = store.reviews;
-    if (Array.isArray(store.orders)) state.orders = store.orders;
+    if (Array.isArray(store.orders)) {
+      const seen = new Set();
+      state.orders = store.orders
+        .map(normalizeOrder)
+        .filter((o) => {
+          const key = String(o.id || "").trim();
+          if (!key || key === "ORD-UNKNOWN" || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+    }
     if (Array.isArray(store.users)) state.users = store.users;
   }
 
@@ -713,21 +723,27 @@
     if (!body || !footer) return;
 
     if (state.cartView === "confirmation" && state.lastOrder) {
-      const o = state.lastOrder;
+      const o = normalizeOrder(state.lastOrder);
       if (title) title.textContent = "Order Confirmed";
       body.innerHTML = `
         <div class="p-5 rounded-2xl bg-brand-50 border border-brand-200 space-y-3 text-sm">
           <p class="font-bold text-brand-900 text-base">Order ID: ${escapeHTML(o.id)}</p>
           <p class="text-stone-700">Customer: <strong>${escapeHTML(o.customer.fullName)}</strong> (${escapeHTML(o.customer.phone)})</p>
-          <p class="text-stone-700">Address: ${escapeHTML(o.customer.address)}, ${escapeHTML(o.customer.area)}, ${escapeHTML(o.customer.city)}</p>
+          <p class="text-stone-700">Address: ${escapeHTML([o.customer.address, o.customer.area, o.customer.city].filter(Boolean).join(", "))}</p>
           <p class="text-stone-700">Total Payable: <strong>${formatPKR(o.total)}</strong></p>
-        </div>`;
+        </div>
+        ${!state.currentUser && !state.isAdmin && !state.isSuperUser ? `
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 text-xs">
+            <div>
+              <p class="font-bold text-amber-950">Login or Create Account (to track order)</p>
+              <p class="text-amber-800">Save this order to your account and check delivery status anytime.</p>
+            </div>
+            <button type="button" onclick="closeCart(); openAuthOrProfile();" class="px-3.5 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold shrink-0">Account</button>
+          </div>
+        ` : ""}`;
       footer.innerHTML = `
-        <a href="https://wa.me/${encodeURIComponent(state.settings.whatsapp)}?text=${encodeURIComponent(`Assalam-o-Alaikum ${state.settings.brandName}, Order ${o.id} (${formatPKR(o.total)}) for ${o.customer.fullName} - ${o.customer.address}, ${o.customer.area}, ${o.customer.city}`)}" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm">Send Order on WhatsApp</a>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="printOrderSlip('${escapeHTML(o.id)}')" class="py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Print Slip</button>
-          <button type="button" onclick="closeCart()" class="py-2.5 rounded-xl bg-stone-200 text-stone-800 font-semibold text-sm">Continue Shopping</button>
-        </div>`;
+        <a href="https://wa.me/${encodeURIComponent(state.settings.whatsapp)}?text=${encodeURIComponent(`Assalam-o-Alaikum ${state.settings.brandName}, Order ${o.id} (${formatPKR(o.total)}) for ${o.customer.fullName} - ${[o.customer.address, o.customer.area, o.customer.city].filter(Boolean).join(", ")}`)}" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm">Send Order on WhatsApp</a>
+        <button type="button" onclick="closeCart()" class="w-full py-2.5 rounded-xl bg-stone-200 text-stone-800 font-semibold text-sm">Continue Shopping</button>`;
       return;
     }
 
@@ -906,8 +922,8 @@
     try {
       const res = await window.AR_API.placeOrder(order);
       if (!res || !res.ok) throw new Error(res?.error || "Order failed");
-      state.orders.unshift(order);
-      state.lastOrder = order;
+      const savedOrder = normalizeOrder({ ...order, id: res.orderId || order.id });
+      state.lastOrder = savedOrder;
       state.cart = [];
       state.cartView = "confirmation";
       saveSession();
@@ -1370,18 +1386,33 @@
   };
 
   function normalizeOrder(o) {
+    if (!o || typeof o !== "object") {
+      return {
+        id: "ORD-UNKNOWN",
+        date: "",
+        status: "Pending",
+        customer: { fullName: "", phone: "", email: "", city: "", area: "", address: "", notes: "" },
+        items: [],
+        freeGifts: [],
+        subtotal: 0,
+        bulkDiscount: 0,
+        delivery: 0,
+        total: 0
+      };
+    }
     const safeJson = (val, fallback) => {
       if (Array.isArray(val) || (val && typeof val === "object")) return val;
       if (typeof val !== "string" || !val.trim()) return fallback;
       try { return JSON.parse(val); } catch (_) { return fallback; }
     };
-    const customer = safeJson(o.customer || o.customerJson, {});
-    const items = safeJson(o.items || o.itemsJson, []);
-    const freeGifts = safeJson(o.freeGifts || o.freeGiftsJson, []);
+    const customer = safeJson(o.customer ?? o.customerJson, {});
+    const items = safeJson(o.items ?? o.itemsJson, []);
+    const freeGifts = safeJson(o.freeGifts ?? o.freeGiftsJson, []);
+    const rawId = String(o.id ?? o.orderId ?? o.OrderId ?? o.order_id ?? "").trim();
     return {
-      id: String(o.id || o.orderId || "ORD-UNKNOWN"),
-      date: String(o.date || ""),
-      status: String(o.status || "Pending"),
+      id: rawId || "ORD-UNKNOWN",
+      date: String(o.date ?? o.Date ?? ""),
+      status: String(o.status ?? o.Status ?? "Pending"),
       customer: {
         fullName: customer.fullName || customer.name || "",
         phone: customer.phone || "",
@@ -1393,17 +1424,18 @@
       },
       items: Array.isArray(items) ? items : [],
       freeGifts: Array.isArray(freeGifts) ? freeGifts : [],
-      subtotal: Number(o.subtotal) || 0,
-      bulkDiscount: Number(o.bulkDiscount) || 0,
-      delivery: Number(o.delivery) || 0,
-      total: Number(o.total) || 0
+      subtotal: Number(o.subtotal ?? o.Subtotal) || 0,
+      bulkDiscount: Number(o.bulkDiscount ?? o.BulkDiscount) || 0,
+      delivery: Number(o.delivery ?? o.Delivery) || 0,
+      total: Number(o.total ?? o.Total) || 0
     };
   }
 
   window.printOrderSlip = function (orderId) {
-    const rawOrder = (state.lastOrder && state.lastOrder.id === orderId)
+    const cleanId = String(orderId || "").trim();
+    const rawOrder = (state.lastOrder && String(state.lastOrder.id || state.lastOrder.orderId || "").trim() === cleanId)
       ? state.lastOrder
-      : state.orders.find((o) => String(o.id || o.orderId) === String(orderId));
+      : state.orders.find((o) => String(o.id || o.orderId || "").trim() === cleanId);
     if (!rawOrder) return showToast("Order slip not found.");
     const o = normalizeOrder(rawOrder);
     const itemsHtml = o.items.length
