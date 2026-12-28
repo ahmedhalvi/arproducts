@@ -1,5 +1,6 @@
 /**
  * AR Products - Storefront & Admin Application (app.js)
+ * Complete single-file storefront, cart/checkout, auth/profile, and admin/superuser panel.
  */
 (function () {
   "use strict";
@@ -46,6 +47,7 @@
     adminTab: "products",
     editingProductId: null,
     editingCategoryId: null,
+    editingPromotionId: null,
     draftProductVariants: [],
     modalProductId: null,
     modalVariationIdx: 0,
@@ -131,6 +133,52 @@
     } catch (_) {}
   }
 
+  function normalizeOrder(o) {
+    if (!o || typeof o !== "object") {
+      return {
+        id: "ORD-UNKNOWN",
+        date: "",
+        status: "Pending",
+        customer: { fullName: "", phone: "", email: "", city: "", area: "", address: "", notes: "" },
+        items: [],
+        freeGifts: [],
+        subtotal: 0,
+        bulkDiscount: 0,
+        delivery: 0,
+        total: 0
+      };
+    }
+    const safeJson = (val, fallback) => {
+      if (Array.isArray(val) || (val && typeof val === "object")) return val;
+      if (typeof val !== "string" || !val.trim()) return fallback;
+      try { return JSON.parse(val); } catch (_) { return fallback; }
+    };
+    const customer = safeJson(o.customer ?? o.customerJson, {});
+    const items = safeJson(o.items ?? o.itemsJson, []);
+    const freeGifts = safeJson(o.freeGifts ?? o.freeGiftsJson, []);
+    const rawId = String(o.id ?? o.orderId ?? o.OrderId ?? o.order_id ?? "").trim();
+    return {
+      id: rawId || "ORD-UNKNOWN",
+      date: String(o.date ?? o.Date ?? ""),
+      status: String(o.status ?? o.Status ?? "Pending"),
+      customer: {
+        fullName: customer.fullName || customer.name || "",
+        phone: customer.phone || "",
+        email: customer.email || "",
+        city: customer.city || "",
+        area: customer.area || "",
+        address: customer.address || "",
+        notes: customer.notes || ""
+      },
+      items: Array.isArray(items) ? items : [],
+      freeGifts: Array.isArray(freeGifts) ? freeGifts : [],
+      subtotal: Number(o.subtotal ?? o.Subtotal) || 0,
+      bulkDiscount: Number(o.bulkDiscount ?? o.BulkDiscount) || 0,
+      delivery: Number(o.delivery ?? o.Delivery) || 0,
+      total: Number(o.total ?? o.Total) || 0
+    };
+  }
+
   function applyStorePayload(store) {
     if (!store || typeof store !== "object") return;
     if (store.settings && Object.keys(store.settings).length) {
@@ -185,6 +233,11 @@
     } finally {
       state.isLoadingStore = false;
       renderAll();
+      const adminModal = document.getElementById("admin-modal");
+      if (adminModal && adminModal.classList.contains("flex")) {
+        updateAdminBadges();
+        switchAdminTab(state.adminTab || "products");
+      }
     }
   }
 
@@ -490,33 +543,34 @@
     const shareText = `${prod.name} (${v.label}) — ${formatPKR(v.price)}\n${shareUrl}`;
     return { shareUrl, shareText, v };
   }
-  
-async function shareProductNative(productId) {
-  const prod = state.products.find((p) => p.id === productId);
-  if (!prod) return;
-  const { shareUrl, shareText } = getProductShareData(prod);
-  if (navigator.share) {
-    try {
-      const shareData = { title: prod.name, text: shareText, url: shareUrl };
-      if (prod.image && navigator.canShare) {
-        try {
-          const resp = await fetch(prod.image, { mode: "cors" });
-          if (resp.ok) {
-            const blob = await resp.blob();
-            const ext = (blob.type.split("/")[1] || "jpg").split(";")[0];
-            const file = new File([blob], `${prod.id}.${ext}`, { type: blob.type || "image/jpeg" });
-            if (navigator.canShare({ files: [file] })) shareData.files = [file];
-          }
-        } catch (_) {}
+
+  window.shareProductNative = async function (productId) {
+    const prod = state.products.find((p) => p.id === productId);
+    if (!prod) return;
+    const { shareUrl, shareText } = getProductShareData(prod);
+    if (navigator.share) {
+      try {
+        const shareData = { title: prod.name, text: shareText, url: shareUrl };
+        if (prod.image && navigator.canShare) {
+          try {
+            const resp = await fetch(prod.image, { mode: "cors" });
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const ext = (blob.type.split("/")[1] || "jpg").split(";")[0];
+              const file = new File([blob], `${prod.id}.${ext}`, { type: blob.type || "image/jpeg" });
+              if (navigator.canShare({ files: [file] })) shareData.files = [file];
+            }
+          } catch (_) {}
+        }
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
       }
-      await navigator.share(shareData);
-      return;
-    } catch (err) {
-      if (err && err.name === "AbortError") return;
     }
-  }
-  if (typeof copyShareText === "function") copyShareText(productId);
-}
+    copyProductShareLink(productId);
+  };
+
   window.setCartView = function (view) {
     state.cartView = view === "checkout" || view === "confirmation" ? view : "cart";
     renderCartDrawer();
@@ -1041,213 +1095,6 @@ async function shareProductNative(productId) {
     modal.classList.add("flex");
   };
 
-  window.switchAdminTab = function (tab) {
-    state.adminTab = tab;
-    const tabs = ["products", "categories", "orders", "promotions", "reviews", "users", "analytics", "settings"];
-    tabs.forEach((t) => {
-      const btn = document.getElementById(`admin-tab-${t}`);
-      if (!btn) return;
-      if (t === tab) {
-        btn.classList.add("border-brand-900", "text-brand-900");
-        btn.classList.remove("border-transparent", "text-stone-500");
-      } else {
-        btn.classList.remove("border-brand-900", "text-brand-900");
-        btn.classList.add("border-transparent", "text-stone-500");
-      }
-    });
-    const container = document.getElementById("admin-content");
-    if (!container) return;
-    if (tab === "products") renderAdminProductsTab(container);
-    else if (tab === "categories") renderAdminCategoriesTab(container);
-    else if (tab === "orders") renderAdminOrdersTab(container);
-    else if (tab === "promotions") renderAdminPromotionsTab(container);
-    else if (tab === "reviews") renderAdminReviewsTab(container);
-    else if (tab === "users") renderAdminUsersTab(container);
-    else if (tab === "analytics") renderAdminAnalyticsTab(container);
-    else if (tab === "settings") renderAdminSettingsTab(container);
-    refreshIcons();
-  };
-  function computeStoreAnalytics() {
-    const orders = state.orders || [];
-    const reviews = state.reviews || [];
-    const now = new Date();
-    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-
-    let totalRevenue = 0;
-    let mtdRevenue = 0;
-    let totalOrders = orders.length;
-    let deliveredOrders = 0;
-    let pendingOrders = 0;
-    const productSales = new Map();
-
-    orders.forEach((o) => {
-      const status = String(o.status || "Pending").toLowerCase();
-      const amount = Number(o.total) || 0;
-      const dateStr = String(o.date || "");
-      const isDelivered = status.includes("deliver") || status.includes("complet");
-
-      if (isDelivered) deliveredOrders += 1;
-      else pendingOrders += 1;
-
-      if (status !== "cancelled" && status !== "canceled") {
-        totalRevenue += amount;
-        if (dateStr.startsWith(currentMonthKey)) mtdRevenue += amount;
-      }
-
-      (o.items || []).forEach((item) => {
-        const key = String(item.productId || item.name || "Unknown");
-        const prev = productSales.get(key) || {
-          name: item.name || key,
-          units: 0,
-          revenue: 0
-        };
-        const qty = Number(item.qty) || 1;
-        const lineTotal = Number(item.lineTotal) || (Number(item.price) || 0) * qty;
-        prev.units += qty;
-        prev.revenue += lineTotal;
-        productSales.set(key, prev);
-      });
-    });
-
-    const topProducts = Array.from(productSales.values()).sort((a, b) => b.revenue - a.revenue);
-    const approvedReviews = reviews.filter((r) => r.status === "approved");
-    const pendingReviews = reviews.filter((r) => r.status !== "approved");
-    const avgRating = approvedReviews.length
-      ? (approvedReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / approvedReviews.length).toFixed(1)
-      : "0.0";
-
-    return {
-      currentMonthKey,
-      totalRevenue,
-      mtdRevenue,
-      totalOrders,
-      deliveredOrders,
-      pendingOrders,
-      topProducts,
-      totalReviews: reviews.length,
-      approvedCount: approvedReviews.length,
-      pendingCount: pendingReviews.length,
-      avgRating
-    };
-  }
-
-  window.renderAdminAnalyticsTab = function (container) {
-    const a = computeStoreAnalytics();
-    container.innerHTML = `
-      <div class="space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">MTD Sales (${a.currentMonthKey})</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.mtdRevenue)}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">Total Revenue</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.totalRevenue)}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">Orders (Delivered / Total)</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.deliveredOrders} <span class="text-sm font-normal text-stone-500">/ ${a.totalOrders}</span></p>
-            <p class="text-[11px] text-amber-700 mt-0.5">Pending / Active: ${a.pendingOrders}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">Reviews Summary</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.avgRating} ★</p>
-            <p class="text-[11px] text-stone-500 mt-0.5">${a.approvedCount} Approved • ${a.pendingCount} Pending</p>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-          <div class="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
-            <h4 class="font-display font-bold text-brand-900">Product-Wise Sales Breakdown</h4>
-            <span class="text-xs text-stone-500">${a.topProducts.length} product(s)</span>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-stone-50 text-stone-500 uppercase">
-                <tr>
-                  <th class="px-5 py-3">Product</th>
-                  <th class="px-5 py-3 text-right">Units Sold</th>
-                  <th class="px-5 py-3 text-right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-stone-100">
-                ${
-                  a.topProducts.length
-                    ? a.topProducts.map((p) => `
-                        <tr>
-                          <td class="px-5 py-3 font-semibold text-stone-800">${escapeHTML(p.name)}</td>
-                          <td class="px-5 py-3 text-right text-stone-700">${p.units}</td>
-                          <td class="px-5 py-3 text-right font-bold text-brand-900">${formatPKR(p.revenue)}</td>
-                        </tr>
-                      `).join("")
-                    : `<tr><td colspan="3" class="px-5 py-6 text-center text-stone-400">No product sales recorded yet.</td></tr>`
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderAdminAnalyticsTab(container) {
-    const a = computeStoreAnalytics();
-    container.innerHTML = `
-      <div class="space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">MTD Sales (${a.currentMonthKey})</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.mtdRevenue)}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">Total Revenue</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.totalRevenue)}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">Orders (Delivered / Total)</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.deliveredOrders} <span class="text-sm font-normal text-stone-500">/ ${a.totalOrders}</span></p>
-            <p class="text-[11px] text-amber-700 mt-0.5">Pending / Active: ${a.pendingOrders}</p>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-stone-200">
-            <p class="text-xs font-semibold text-stone-500">Reviews Summary</p>
-            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.avgRating} ★</p>
-            <p class="text-[11px] text-stone-500 mt-0.5">${a.approvedCount} Approved • ${a.pendingCount} Pending</p>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
-          <div class="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
-            <h4 class="font-display font-bold text-brand-900">Product-Wise Sales Breakdown</h4>
-            <span class="text-xs text-stone-500">${a.topProducts.length} product(s)</span>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-stone-50 text-stone-500 uppercase">
-                <tr>
-                  <th class="px-5 py-3">Product</th>
-                  <th class="px-5 py-3 text-right">Units Sold</th>
-                  <th class="px-5 py-3 text-right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-stone-100">
-                ${
-                  a.topProducts.length
-                    ? a.topProducts.map((p) => `
-                        <tr>
-                          <td class="px-5 py-3 font-semibold text-stone-800">${escapeHTML(p.name)}</td>
-                          <td class="px-5 py-3 text-right text-stone-700">${p.units}</td>
-                          <td class="px-5 py-3 text-right font-bold text-brand-900">${formatPKR(p.revenue)}</td>
-                        </tr>
-                      `).join("")
-                    : `<tr><td colspan="3" class="px-5 py-6 text-center text-stone-400">No product sales recorded yet.</td></tr>`
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
-  }
   window.closeAuthModal = function () {
     const modal = document.getElementById("auth-modal");
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
@@ -1568,6 +1415,146 @@ async function shareProductNative(productId) {
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
   };
 
+  function computeStoreAnalytics() {
+    const orders = state.orders || [];
+    const reviews = state.reviews || [];
+    const now = new Date();
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    let totalRevenue = 0;
+    let mtdRevenue = 0;
+    const totalOrders = orders.length;
+    let deliveredOrders = 0;
+    let pendingOrders = 0;
+    const productSales = new Map();
+
+    orders.forEach((o) => {
+      const status = String(o.status || "Pending").toLowerCase();
+      const amount = Number(o.total) || 0;
+      const dateStr = String(o.date || "");
+      const isDelivered = status.includes("deliver") || status.includes("complet");
+
+      if (isDelivered) deliveredOrders += 1;
+      else pendingOrders += 1;
+
+      if (status !== "cancelled" && status !== "canceled") {
+        totalRevenue += amount;
+        if (dateStr.startsWith(currentMonthKey)) mtdRevenue += amount;
+      }
+
+      (o.items || []).forEach((item) => {
+        const key = String(item.productId || item.name || "Unknown");
+        const prev = productSales.get(key) || { name: item.name || key, units: 0, revenue: 0 };
+        const qty = Number(item.qty) || 1;
+        const lineTotal = Number(item.lineTotal) || (Number(item.price) || 0) * qty;
+        prev.units += qty;
+        prev.revenue += lineTotal;
+        productSales.set(key, prev);
+      });
+    });
+
+    const topProducts = Array.from(productSales.values()).sort((a, b) => b.revenue - a.revenue);
+    const approvedReviews = reviews.filter((r) => r.status === "approved");
+    const pendingReviews = reviews.filter((r) => r.status !== "approved");
+    const avgRating = approvedReviews.length
+      ? (approvedReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / approvedReviews.length).toFixed(1)
+      : "0.0";
+
+    return {
+      currentMonthKey,
+      totalRevenue,
+      mtdRevenue,
+      totalOrders,
+      deliveredOrders,
+      pendingOrders,
+      topProducts,
+      totalReviews: reviews.length,
+      approvedCount: approvedReviews.length,
+      pendingCount: pendingReviews.length,
+      avgRating
+    };
+  }
+
+  function renderAdminAnalyticsTab(container) {
+    const a = computeStoreAnalytics();
+    container.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">MTD Sales (${escapeHTML(a.currentMonthKey)})</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.mtdRevenue)}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Total Revenue</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${formatPKR(a.totalRevenue)}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Orders (Delivered / Total)</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.deliveredOrders} <span class="text-sm font-normal text-stone-500">/ ${a.totalOrders}</span></p>
+            <p class="text-[11px] text-amber-700 mt-0.5">Pending / Active: ${a.pendingOrders}</p>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-stone-200">
+            <p class="text-xs font-semibold text-stone-500">Reviews Summary</p>
+            <p class="font-display text-2xl font-bold text-brand-900 mt-1">${a.avgRating} ★</p>
+            <p class="text-[11px] text-stone-500 mt-0.5">${a.approvedCount} Approved • ${a.pendingCount} Pending</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
+            <h4 class="font-display font-bold text-brand-900">Product-Wise Sales Breakdown</h4>
+            <span class="text-xs text-stone-500">${a.topProducts.length} product(s)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-stone-50 text-stone-500 uppercase">
+                <tr>
+                  <th class="px-5 py-3">Product</th>
+                  <th class="px-5 py-3 text-right">Units Sold</th>
+                  <th class="px-5 py-3 text-right">Revenue</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${
+                  a.topProducts.length
+                    ? a.topProducts.map((p) => `
+                        <tr>
+                          <td class="px-5 py-3 font-semibold text-stone-800">${escapeHTML(p.name)}</td>
+                          <td class="px-5 py-3 text-right text-stone-700">${p.units}</td>
+                          <td class="px-5 py-3 text-right font-bold text-brand-900">${formatPKR(p.revenue)}</td>
+                        </tr>
+                      `).join("")
+                    : `<tr><td colspan="3" class="px-5 py-6 text-center text-stone-400">No product sales recorded yet.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.switchAdminTab = function (tab) {
+    state.adminTab = tab;
+    const tabs = ["products", "categories", "orders", "promotions", "reviews", "users", "analytics", "settings"];
+    tabs.forEach((t) => {
+      const btn = document.getElementById(`admin-tab-${t}`);
+      if (!btn) return;
+      if (t === tab) {
+        btn.classList.add("border-brand-900", "text-brand-900");
+        btn.classList.remove("border-transparent", "text-stone-500");
+      } else {
+        btn.classList.remove("border-brand-900", "text-brand-900");
+        btn.classList.add("border-transparent", "text-stone-500");
+      }
+    });
+    const container = document.getElementById("admin-content");
+    if (!container) return;
+    if (tab === "analytics") renderAdminAnalyticsTab(container);
+    else renderAdminContent();
+    refreshIcons();
+  };
+
   window.addDraftVariantRow = function () {
     state.draftProductVariants.push({ label: "", price: 0, originalPrice: "", stock: 10 });
     renderAdminContent();
@@ -1729,6 +1716,46 @@ async function shareProductNative(productId) {
     showToast("Categories saved.");
   };
 
+  window.saveAdminPromotion = async function (e) {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    const promo = {
+      id: state.editingPromotionId || ("promo-" + Date.now()),
+      title: String(form.get("title") || "").trim(),
+      buyProductId: String(form.get("buyProductId") || "").trim(),
+      buyQty: Math.max(1, Number(form.get("buyQty")) || 1),
+      freeProductId: String(form.get("freeProductId") || "").trim(),
+      freeQty: Math.max(1, Number(form.get("freeQty")) || 1)
+    };
+    const idx = state.promotions.findIndex((p) => p.id === promo.id);
+    if (idx >= 0) state.promotions[idx] = promo;
+    else state.promotions.push(promo);
+    state.editingPromotionId = null;
+    await window.AR_API.savePromotions(state.promotions);
+    renderAdminContent();
+    showToast("Promotions saved.");
+  };
+
+  window.deleteAdminPromotion = function (id) {
+    openConfirmModal("Delete this promotion?", async () => {
+      state.promotions = state.promotions.filter((p) => p.id !== id);
+      await window.AR_API.savePromotions(state.promotions);
+      renderAdminContent();
+      showToast("Promotion deleted.");
+    });
+  };
+
+  window.moderateReview = async function (reviewId, status) {
+    const rev = state.reviews.find((r) => r.id === reviewId);
+    if (!rev) return;
+    rev.status = status;
+    await window.AR_API.saveReviews(state.reviews);
+    updateAdminBadges();
+    renderReviewsSection();
+    renderAdminContent();
+    showToast(`Review ${status}.`);
+  };
+
   window.updateOrderStatus = async function (orderId, status) {
     const ord = state.orders.find((o) => o.id === orderId);
     if (!ord) return;
@@ -1738,57 +1765,11 @@ async function shareProductNative(productId) {
     showToast(`Order ${orderId} → ${status}`);
   };
 
-  function normalizeOrder(o) {
-    if (!o || typeof o !== "object") {
-      return {
-        id: "ORD-UNKNOWN",
-        date: "",
-        status: "Pending",
-        customer: { fullName: "", phone: "", email: "", city: "", area: "", address: "", notes: "" },
-        items: [],
-        freeGifts: [],
-        subtotal: 0,
-        bulkDiscount: 0,
-        delivery: 0,
-        total: 0
-      };
-    }
-    const safeJson = (val, fallback) => {
-      if (Array.isArray(val) || (val && typeof val === "object")) return val;
-      if (typeof val !== "string" || !val.trim()) return fallback;
-      try { return JSON.parse(val); } catch (_) { return fallback; }
-    };
-    const customer = safeJson(o.customer ?? o.customerJson, {});
-    const items = safeJson(o.items ?? o.itemsJson, []);
-    const freeGifts = safeJson(o.freeGifts ?? o.freeGiftsJson, []);
-    const rawId = String(o.id ?? o.orderId ?? o.OrderId ?? o.order_id ?? "").trim();
-    return {
-      id: rawId || "ORD-UNKNOWN",
-      date: String(o.date ?? o.Date ?? ""),
-      status: String(o.status ?? o.Status ?? "Pending"),
-      customer: {
-        fullName: customer.fullName || customer.name || "",
-        phone: customer.phone || "",
-        email: customer.email || "",
-        city: customer.city || "",
-        area: customer.area || "",
-        address: customer.address || "",
-        notes: customer.notes || ""
-      },
-      items: Array.isArray(items) ? items : [],
-      freeGifts: Array.isArray(freeGifts) ? freeGifts : [],
-      subtotal: Number(o.subtotal ?? o.Subtotal) || 0,
-      bulkDiscount: Number(o.bulkDiscount ?? o.BulkDiscount) || 0,
-      delivery: Number(o.delivery ?? o.Delivery) || 0,
-      total: Number(o.total ?? o.Total) || 0
-    };
-  }
-
   window.printOrderSlip = function (orderId) {
     const cleanId = String(orderId || "").trim();
-    const rawOrder = (state.lastOrder && String(state.lastOrder.id || state.lastOrder.orderId || "").trim() === cleanId)
+    const rawOrder = (state.lastOrder && String(state.lastOrder.id || "").trim() === cleanId)
       ? state.lastOrder
-      : state.orders.find((o) => String(o.id || o.orderId || "").trim() === cleanId);
+      : state.orders.find((o) => String(o.id || "").trim() === cleanId);
     if (!rawOrder) return showToast("Order slip not found.");
     const o = normalizeOrder(rawOrder);
     const itemsHtml = o.items.length
@@ -1912,11 +1893,32 @@ async function shareProductNative(productId) {
             </div>`;
           }).join("")}
         </div>`;
+    } else if (state.adminTab === "promotions") {
+      const prodOpts = state.products.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`).join("");
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form onsubmit="saveAdminPromotion(event)" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-stone-200 space-y-3 h-fit">
+            <h3 class="font-display text-lg font-bold text-brand-900">Add Buy &amp; Get Promo</h3>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Title *</label><input required name="title" placeholder="Buy 2 Oils Get 1 Free" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Buy Product</label><select name="buyProductId" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl bg-white">${prodOpts}</select></div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Buy Qty</label><input type="number" min="1" name="buyQty" value="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" /></div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Product</label><select name="freeProductId" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl bg-white">${prodOpts}</select></div>
+            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Qty</label><input type="number" min="1" name="freeQty" value="1" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl" /></div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Promotion</button>
+          </form>
+          <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-stone-200 space-y-2.5">
+            ${state.promotions.length === 0 ? `<p class="text-sm text-stone-500">No active promotions.</p>` : state.promotions.map((pr) => `
+              <div class="p-3.5 rounded-xl border border-stone-200 flex items-center justify-between gap-3 text-xs">
+                <div><p class="font-bold text-sm text-brand-900">${escapeHTML(pr.title)}</p><p class="text-stone-500">Buy ${pr.buyQty} → Free ${pr.freeQty}</p></div>
+                <button type="button" onclick="deleteAdminPromotion('${pr.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-semibold">Delete</button>
+              </div>`).join("")}
+          </div>
+        </div>`;
     } else if (state.adminTab === "reviews") {
       container.innerHTML = `
         <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
           <h3 class="font-display text-lg font-bold text-brand-900">Moderate Reviews</h3>
-          ${state.reviews.map((r) => `
+          ${state.reviews.length === 0 ? `<p class="text-sm text-stone-500">No reviews yet.</p>` : state.reviews.map((r) => `
             <div class="p-4 rounded-xl border border-stone-200 flex items-center justify-between gap-3 text-xs">
               <div><p class="font-bold">${escapeHTML(r.name)} · ${"★".repeat(r.rating || 5)} <span class="px-2 py-0.5 rounded-full bg-stone-100">${escapeHTML(r.status)}</span></p><p class="text-stone-600 mt-1">${escapeHTML(r.comment)}</p></div>
               <div class="flex gap-1.5">
