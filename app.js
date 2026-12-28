@@ -125,14 +125,11 @@
 
   function loadSession() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
+      state.cart = [];
       state.currentUser = null;
       state.isAdmin = false;
       state.isSuperUser = false;
-      saveSession();
+      localStorage.removeItem(SESSION_KEY);
     } catch (_) {}
   }
 
