@@ -1024,31 +1024,31 @@
           <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Name *</label><input required name="name" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
           <div><label class="text-xs font-semibold text-stone-600 block mb-1">Phone *</label><input required name="phone" placeholder="03001234567" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
           <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email *</label><input type="email" required id="reg-email" name="email" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
-          <div><label class="text-xs font-semibold text-stone-600 block mb-1">Password *</label><input type="password" required minlength="6" name="password" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-amber-900">OTP Verification</span>
-              <button type="button" onclick="sendDemoOtp()" class="px-2.5 py-1 rounded-lg bg-accent-600 text-white text-xs font-semibold">Send OTP</button>
-            </div>
-            <p id="reg-otp-hint" class="text-[11px] text-amber-800">Click Send OTP to generate code.</p>
-            <input name="otp" maxlength="6" placeholder="Enter 6-digit OTP (optional if code not sent)" class="w-full px-3 py-1.5 text-sm bg-white border border-amber-300 rounded-lg outline-none" />
-          </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Verify &amp; Create Account</button>
-        </form>`}
-      <label class="mt-4 pt-3 border-t border-stone-200 flex items-center gap-2.5 text-xs font-semibold text-stone-700 cursor-pointer select-none">
-        <input type="checkbox" onchange="continueWithoutLoginToCheckout(this.checked)" class="w-4 h-4 rounded border-stone-300 text-brand-900 focus:ring-brand-700" />
-        <span>Continue without login (Checkout as Guest)</span>
-      </label>`;
-  }
-
-  window.sendDemoOtp = function () {
-    const email = String(document.getElementById("reg-email")?.value || "").trim() || "guest@arproducts.pk";
+  window.sendDemoOtp = async function () {
+    const email = String(document.getElementById("reg-email")?.value || "").trim();
+    if (!email) return showToast("Please enter your email first.");
     state.otpSentCode = String(Math.floor(100000 + Math.random() * 900000));
     const hint = document.getElementById("reg-otp-hint");
-    if (hint) hint.innerHTML = `OTP for <strong>${escapeHTML(email)}</strong>: <strong>${state.otpSentCode}</strong>`;
     const otpInput = document.querySelector('#auth-modal-body form input[name="otp"]');
-    if (otpInput) otpInput.value = state.otpSentCode;
-    showToast("OTP: " + state.otpSentCode);
+    if (otpInput) {
+      otpInput.value = "";
+      otpInput.placeholder = "Enter 6-digit OTP";
+      otpInput.focus();
+    }
+
+    try {
+      if (window.AR_API && typeof window.AR_API.sendOtp === "function") {
+        const res = await window.AR_API.sendOtp(email, state.otpSentCode);
+        if (res && res.ok) {
+          if (hint) hint.innerHTML = `Verification code sent to <strong>${escapeHTML(email)}</strong>.`;
+          showToast("Verification email sent!");
+          return;
+        }
+      }
+    } catch (_) {}
+
+    if (hint) hint.innerHTML = `Email service not configured yet. Demo OTP for <strong>${escapeHTML(email)}</strong>: <strong>${state.otpSentCode}</strong>`;
+    showToast("Demo OTP generated (no email sent).");
   };
 
   window.handleRegisterSubmit = async function (e) {
