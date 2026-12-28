@@ -1187,6 +1187,18 @@
       const existing = state.products.find((p) => p.id === state.editingProductId);
       if (existing) Object.assign(existing, { name, category, image, description, bulkMinUnits, bulkDiscountAmount, variations });
       state.editingProductId = null;
+    } else {
+      state.products.push({
+        id: "prod-" + Date.now(),
+        name,
+        category,
+        image,
+        description,
+        bulkMinUnits,
+        bulkDiscountAmount,
+        variations
+      });
+    }
     state.draftProductVariants = [];
 
     try {
