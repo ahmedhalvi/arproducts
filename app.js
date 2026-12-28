@@ -1024,6 +1024,25 @@
           <div><label class="text-xs font-semibold text-stone-600 block mb-1">Full Name *</label><input required name="name" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
           <div><label class="text-xs font-semibold text-stone-600 block mb-1">Phone *</label><input required name="phone" placeholder="03001234567" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
           <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email *</label><input type="email" required id="reg-email" name="email" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-stone-600">OTP Verification (optional)</label>
+              <button type="button" onclick="sendDemoOtp()" class="text-xs font-semibold text-brand-800 hover:underline">Send OTP</button>
+            </div>
+            <input name="otp" placeholder="Enter 6-digit OTP" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" />
+            <p id="reg-otp-hint" class="text-[11px] text-stone-500"></p>
+          </div>
+          <div><label class="text-xs font-semibold text-stone-600 block mb-1">Password *</label><input type="password" required name="password" class="w-full px-3.5 py-2 border border-stone-300 rounded-xl outline-none" /></div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Create Account</button>
+        </form>`}
+      <div class="mt-4 pt-3 border-t border-stone-200">
+        <label class="flex items-center gap-2 text-xs font-semibold text-stone-700 cursor-pointer select-none">
+          <input type="checkbox" onchange="continueWithoutLoginToCheckout(this.checked)" class="w-4 h-4 rounded border-stone-300 text-brand-900 focus:ring-brand-700" />
+          <span>Continue without login (Checkout as Guest)</span>
+        </label>
+      </div>`;
+  }
+
   window.sendDemoOtp = async function () {
     const email = String(document.getElementById("reg-email")?.value || "").trim();
     if (!email) return showToast("Please enter your email first.");
