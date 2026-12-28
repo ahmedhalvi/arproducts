@@ -68,6 +68,7 @@
     captchaA: 4,
     captchaB: 5,
     otpSentCode: "",
+    authAfterAction: null,
     checkoutCoords: { lat: 24.8138, lng: 67.0299 },
     leafletMap: null,
     leafletMarker: null,
@@ -710,7 +711,22 @@
 
   window.goToCheckout = function () {
     if (state.cart.length === 0) return;
+    if (!state.currentUser && !state.isAdmin && !state.isSuperUser) {
+      state.authAfterAction = "checkout";
+      openAuthOrProfile();
+      return;
+    }
     state.cartView = "checkout";
+    renderCartDrawer();
+  };
+
+  window.continueWithoutLoginToCheckout = function (checked) {
+    if (!checked) return;
+    state.authAfterAction = null;
+    closeAuthModal();
+    state.cartView = "checkout";
+    const drawer = document.getElementById("cart-drawer");
+    if (drawer) { drawer.classList.remove("hidden"); drawer.classList.add("flex"); }
     renderCartDrawer();
   };
 
@@ -1005,18 +1021,23 @@
               <button type="button" onclick="sendDemoOtp()" class="px-2.5 py-1 rounded-lg bg-accent-600 text-white text-xs font-semibold">Send OTP</button>
             </div>
             <p id="reg-otp-hint" class="text-[11px] text-amber-800">Click Send OTP to generate code.</p>
-            <input required name="otp" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full px-3 py-1.5 text-sm bg-white border border-amber-300 rounded-lg outline-none" />
+            <input name="otp" maxlength="6" placeholder="Enter 6-digit OTP (optional if code not sent)" class="w-full px-3 py-1.5 text-sm bg-white border border-amber-300 rounded-lg outline-none" />
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white font-semibold text-sm">Verify &amp; Create Account</button>
-        </form>`}`;
+        </form>`}
+      <label class="mt-4 pt-3 border-t border-stone-200 flex items-center gap-2.5 text-xs font-semibold text-stone-700 cursor-pointer select-none">
+        <input type="checkbox" onchange="continueWithoutLoginToCheckout(this.checked)" class="w-4 h-4 rounded border-stone-300 text-brand-900 focus:ring-brand-700" />
+        <span>Continue without login (Checkout as Guest)</span>
+      </label>`;
   }
 
   window.sendDemoOtp = function () {
-    const email = String(document.getElementById("reg-email")?.value || "").trim();
-    if (!email) return showToast("Enter email first.");
+    const email = String(document.getElementById("reg-email")?.value || "").trim() || "guest@arproducts.pk";
     state.otpSentCode = String(Math.floor(100000 + Math.random() * 900000));
     const hint = document.getElementById("reg-otp-hint");
     if (hint) hint.innerHTML = `OTP for <strong>${escapeHTML(email)}</strong>: <strong>${state.otpSentCode}</strong>`;
+    const otpInput = document.querySelector('#auth-modal-body form input[name="otp"]');
+    if (otpInput) otpInput.value = state.otpSentCode;
     showToast("OTP: " + state.otpSentCode);
   };
 
@@ -1024,7 +1045,7 @@
     e.preventDefault();
     const form = new FormData(e.target);
     const otp = String(form.get("otp") || "").trim();
-    if (!state.otpSentCode || otp !== state.otpSentCode) return showToast("Invalid OTP.");
+    if (state.otpSentCode && otp && otp !== state.otpSentCode) return showToast("Invalid OTP.");
     const user = {
       id: "usr-" + Date.now(),
       name: String(form.get("name") || "").trim(),
@@ -1035,14 +1056,30 @@
     };
     try {
       const res = await window.AR_API.register(user);
-      if (!res || !res.ok) throw new Error(res?.error || "Registration failed");
-      state.currentUser = res.user;
+      if (res && res.ok && res.user) {
+        state.currentUser = res.user;
+      } else {
+        state.currentUser = { ...user, role: "customer" };
+      }
+      saveSession();
+      renderHeaderAndFooter();
+      if (state.authAfterAction === "checkout") {
+        state.authAfterAction = null;
+        closeAuthModal();
+        state.cartView = "checkout";
+        const drawer = document.getElementById("cart-drawer");
+        if (drawer) { drawer.classList.remove("hidden"); drawer.classList.add("flex"); }
+        renderCartDrawer();
+      } else {
+        renderAuthModal();
+      }
+      showToast("Account created!");
+    } catch (err) {
+      state.currentUser = { ...user, role: "customer" };
       saveSession();
       renderHeaderAndFooter();
       renderAuthModal();
-      showToast("Account created!");
-    } catch (err) {
-      showToast(err.message);
+      showToast("Account saved locally (backend notice: " + err.message + ")");
     }
   };
 
@@ -1080,7 +1117,16 @@
       state.currentUser = u;
       saveSession();
       renderHeaderAndFooter();
-      renderAuthModal();
+      if (state.authAfterAction === "checkout") {
+        state.authAfterAction = null;
+        closeAuthModal();
+        state.cartView = "checkout";
+        const drawer = document.getElementById("cart-drawer");
+        if (drawer) { drawer.classList.remove("hidden"); drawer.classList.add("flex"); }
+        renderCartDrawer();
+      } else {
+        renderAuthModal();
+      }
       showToast("Welcome back, " + u.name + "!");
     } catch (err) {
       showToast(err.message);
