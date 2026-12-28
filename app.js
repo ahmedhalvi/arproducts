@@ -1568,18 +1568,6 @@ async function shareProductNative(productId) {
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
   };
 
-  window.switchAdminTab = function (tab) {
-    state.adminTab = tab;
-    ["products", "categories", "orders", "promotions", "reviews", "users", "settings"].forEach((t) => {
-      const btn = document.getElementById("admin-tab-" + t);
-      if (!btn) return;
-      btn.className = t === tab
-        ? "px-4 py-3.5 text-sm font-semibold border-b-2 border-brand-900 text-brand-900 flex items-center gap-2 whitespace-nowrap"
-        : "px-4 py-3.5 text-sm font-semibold border-b-2 border-transparent text-stone-500 hover:text-stone-800 flex items-center gap-2 whitespace-nowrap";
-    });
-    renderAdminContent();
-  };
-
   window.addDraftVariantRow = function () {
     state.draftProductVariants.push({ label: "", price: 0, originalPrice: "", stock: 10 });
     renderAdminContent();
