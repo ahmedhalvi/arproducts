@@ -490,7 +490,33 @@
     const shareText = `${prod.name} (${v.label}) — ${formatPKR(v.price)}\n${shareUrl}`;
     return { shareUrl, shareText, v };
   }
-
+  
+async function shareProductNative(productId) {
+  const prod = state.products.find((p) => p.id === productId);
+  if (!prod) return;
+  const { shareUrl, shareText } = getProductShareData(prod);
+  if (navigator.share) {
+    try {
+      const shareData = { title: prod.name, text: shareText, url: shareUrl };
+      if (prod.image && navigator.canShare) {
+        try {
+          const resp = await fetch(prod.image, { mode: "cors" });
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const ext = (blob.type.split("/")[1] || "jpg").split(";")[0];
+            const file = new File([blob], `${prod.id}.${ext}`, { type: blob.type || "image/jpeg" });
+            if (navigator.canShare({ files: [file] })) shareData.files = [file];
+          }
+        } catch (_) {}
+      }
+      await navigator.share(shareData);
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  if (typeof copyShareText === "function") copyShareText(productId);
+}
   window.setCartView = function (view) {
     state.cartView = view === "checkout" || view === "confirmation" ? view : "cart";
     renderCartDrawer();
