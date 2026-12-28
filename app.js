@@ -619,7 +619,7 @@ async function shareProductNative(productId) {
           <div class="flex items-start justify-between gap-3">
             <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-900 text-xs font-semibold">${escapeHTML(prod.category)}</span>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openShareModal('${prod.id}')" title="Share product" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-stone-100 hover:bg-brand-50 text-stone-700 hover:text-brand-900 text-xs font-semibold transition-colors">
+              <button type="button" onclick="shareProductNative('${prod.id}')" title="Share product" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-stone-100 hover:bg-brand-50 text-stone-700 hover:text-brand-900 text-xs font-semibold transition-colors">
                 <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
                 <span>Share</span>
               </button>
