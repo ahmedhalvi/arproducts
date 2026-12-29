@@ -62,6 +62,9 @@ window.AR_API = (function () {
     saveSettings: (settings) => call("POST", "save_settings", { settings }),
     toggleUserActive: (userId) => call("POST", "toggle_user_active", { userId }),
     placeOrder: (order) => call("POST", "place_order", { order }),
-    updateOrderStatus: (orderId, status) => call("POST", "update_order_status", { orderId, status })
+    updateOrderStatus: (orderId, status) => call("POST", "update_order_status", { orderId, status }),
+    backupStore: () => call("POST", "backup_store"),
+    restoreStore: (backup) => call("POST", "restore_store", { backup }),
+    resetStore: () => call("POST", "reset_store")
   };
 })();
