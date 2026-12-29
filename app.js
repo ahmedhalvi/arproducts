@@ -68,7 +68,7 @@
     drivePickerTargetInputId: null,
     isLoadingStore: true,
     isSyncing: false,
-    showAllReviews: false
+    reviewsPage: 0
   };
 
   function escapeHTML(str) {
@@ -2263,31 +2263,43 @@
       return;
     }
 
-    const limit = 4;
-    const visibleReviews = state.showAllReviews ? approved : approved.slice(0, limit);
-    const hasMore = approved.length > limit;
+    const perPage = 4;
+    const totalPages = Math.ceil(approved.length / perPage);
+    if (state.reviewsPage >= totalPages) state.reviewsPage = 0;
+    if (state.reviewsPage < 0) state.reviewsPage = totalPages - 1;
+
+    const start = state.reviewsPage * perPage;
+    const visibleReviews = approved.slice(start, start + perPage);
 
     list.innerHTML = visibleReviews.map((r) => {
       const stars = Math.max(1, Math.min(5, Number(r.rating) || 5));
       return `
-        <article class="p-5 rounded-2xl bg-white border border-stone-200/90 space-y-2.5 h-full flex flex-col justify-between">
+        <article class="p-5 rounded-2xl bg-white border border-stone-200/90 space-y-2.5 h-full flex flex-col justify-between animate-fade-in">
           <div class="flex items-center justify-between gap-2">
             <span class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(r.name || "Anonymous")}</span>
             <span class="text-accent-500 text-xs shrink-0">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
           </div>
           <p class="text-sm text-stone-700 leading-relaxed">&ldquo;${escapeHTML(r.comment)}&rdquo;</p>
         </article>`;
-    }).join("") + (hasMore ? `
-      <div class="sm:col-span-2 flex justify-center pt-1">
-        <button type="button" onclick="toggleAllReviews()" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white hover:bg-brand-50 border border-stone-300 hover:border-brand-700 text-xs font-semibold text-brand-900 transition-colors shadow-xs">
-          ${state.showAllReviews ? "Show Less Reviews" : `Show All Reviews (${approved.length})`}
-        </button>
+    }).join("") + (totalPages > 1 ? `
+      <div class="sm:col-span-2 flex items-center justify-between pt-2">
+        <span class="font-nav text-xs font-semibold text-stone-500">Showing ${start + 1}&ndash;${Math.min(start + perPage, approved.length)} of ${approved.length} reviews</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="slideReviews(-1)" aria-label="Previous reviews" class="w-9 h-9 rounded-full bg-white hover:bg-brand-900 text-brand-900 hover:text-white border border-stone-300 hover:border-brand-900 flex items-center justify-center transition-colors shadow-xs">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <span class="font-nav text-xs font-bold text-brand-900 min-w-[44px] text-center">${state.reviewsPage + 1} / ${totalPages}</span>
+          <button type="button" onclick="slideReviews(1)" aria-label="Next reviews" class="w-9 h-9 rounded-full bg-white hover:bg-brand-900 text-brand-900 hover:text-white border border-stone-300 hover:border-brand-900 flex items-center justify-center transition-colors shadow-xs">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
     ` : "");
+    refreshIcons();
   }
 
-  window.toggleAllReviews = function () {
-    state.showAllReviews = !state.showAllReviews;
+  window.slideReviews = function (dir) {
+    state.reviewsPage = (state.reviewsPage || 0) + dir;
     renderReviewsSection();
   };
 
