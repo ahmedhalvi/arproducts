@@ -1982,6 +1982,80 @@
     showToast("Settings saved to Google Sheets!");
   };
 
+  window.downloadStoreBackup = async function () {
+    if (!state.isSuperUser) return showToast("SuperUser access required.");
+    try {
+      showToast("Preparing full JSON backup...");
+      const res = await window.AR_API.backupStore();
+      if (!res || !res.ok || !res.backup) throw new Error(res?.error || "Backup failed");
+      const payload = JSON.stringify({ app: "AR Products", exportedAt: res.exportedAt || new Date().toISOString(), backup: res.backup }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `ar-products-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Backup downloaded!");
+    } catch (err) {
+      showToast("Backup error: " + err.message);
+    }
+  };
+
+  window.restoreStoreBackupFile = function (inputEl) {
+    if (!state.isSuperUser) return showToast("SuperUser access required.");
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target.result || "{}"));
+        const backup = parsed.backup || parsed;
+        if (!backup || typeof backup !== "object") throw new Error("Invalid backup file format.");
+        openConfirmModal("Restore store data from this JSON backup? Current sheet data will be overwritten.", async () => {
+          try {
+            showToast("Restoring store from backup...");
+            const res = await window.AR_API.restoreStore(backup);
+            if (!res || !res.ok) throw new Error(res?.error || "Restore failed");
+            if (res.store) applyStorePayload(res.store);
+            renderAll();
+            updateAdminBadges();
+            renderAdminContent();
+            showToast("Store restored successfully!");
+          } catch (err) {
+            showToast("Restore error: " + err.message);
+          }
+        });
+      } catch (err) {
+        showToast("Invalid JSON file: " + err.message);
+      } finally {
+        inputEl.value = "";
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  window.confirmFactoryResetStore = function () {
+    if (!state.isSuperUser) return showToast("SuperUser access required.");
+    openConfirmModal("Reset ALL catalog & order data (Categories, Products, Promotions, Reviews, Orders, Customers)? Admin & SuperUser accounts will remain protected.", async () => {
+      try {
+        showToast("Resetting store data...");
+        const res = await window.AR_API.resetStore();
+        if (!res || !res.ok) throw new Error(res?.error || "Reset failed");
+        if (res.store) applyStorePayload(res.store);
+        renderAll();
+        updateAdminBadges();
+        renderAdminContent();
+        showToast("Store data reset complete (Admin accounts kept safe).");
+      } catch (err) {
+        showToast("Reset error: " + err.message);
+      }
+    });
+  };
+
   function renderAdminContent() {
     const container = document.getElementById("admin-content");
     if (!container) return;
@@ -2121,27 +2195,48 @@
     } else if (state.adminTab === "settings") {
       const s = state.settings;
       container.innerHTML = `
-        <form onsubmit="saveAdminSettings(event)" class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
-          <h3 class="font-display text-lg font-bold text-brand-900">Store Settings</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Brand Name</label><input name="brandName" value="${escapeHTML(s.brandName)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-            <div>
-              <label class="text-xs font-semibold text-stone-600 block mb-1">Logo (Drive Upload / Picker)</label>
-              <div class="flex gap-1.5">
-                <input id="admin-logo-input" name="logoUrl" value="${escapeHTML(s.logoUrl || "")}" class="flex-1 px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
-                <button type="button" onclick="openDriveMediaModal('admin-logo-input')" class="px-2.5 py-2 rounded-xl bg-brand-50 text-brand-900 text-xs font-semibold">Drive</button>
-                <label class="px-2.5 py-2 rounded-xl bg-stone-100 text-xs font-semibold cursor-pointer">Upload<input type="file" accept="image/*" class="hidden" onchange="handleDriveImageUpload(this,'admin-logo-input')" /></label>
+        <div class="space-y-6">
+          <form onsubmit="saveAdminSettings(event)" class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3">
+            <h3 class="font-display text-lg font-bold text-brand-900">Store Settings</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Brand Name</label><input name="brandName" value="${escapeHTML(s.brandName)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div>
+                <label class="text-xs font-semibold text-stone-600 block mb-1">Logo (Drive Upload / Picker)</label>
+                <div class="flex gap-1.5">
+                  <input id="admin-logo-input" name="logoUrl" value="${escapeHTML(s.logoUrl || "")}" class="flex-1 px-3 py-2 text-xs border border-stone-300 rounded-xl outline-none" />
+                  <button type="button" onclick="openDriveMediaModal('admin-logo-input')" class="px-2.5 py-2 rounded-xl bg-brand-50 text-brand-900 text-xs font-semibold">Drive</button>
+                  <label class="px-2.5 py-2 rounded-xl bg-stone-100 text-xs font-semibold cursor-pointer">Upload<input type="file" accept="image/*" class="hidden" onchange="handleDriveImageUpload(this,'admin-logo-input')" /></label>
+                </div>
+              </div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email</label><input name="email" value="${escapeHTML(s.email)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">WhatsApp</label><input name="whatsapp" value="${escapeHTML(s.whatsapp)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Delivery Charges</label><input type="number" name="deliveryCharges" value="${s.deliveryCharges}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Delivery Threshold</label><input type="number" name="freeDeliveryThreshold" value="${s.freeDeliveryThreshold}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Address</label><input name="address" value="${escapeHTML(s.address)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
+              <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Hero Subtitle</label><textarea name="heroSubtitle" rows="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none">${escapeHTML(s.heroSubtitle)}</textarea></div>
+            </div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Settings</button>
+          </form>
+          ${state.isSuperUser ? `
+            <div class="bg-white p-5 rounded-2xl border border-amber-300/80 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h4 class="font-display text-lg font-bold text-brand-900">SuperUser Data Tools (Backup, Restore &amp; Reset)</h4>
+                  <p class="text-xs text-stone-500">Protected tools for pre-migration snapshots. Admin &amp; SuperUser accounts stay protected during reset.</p>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">SuperUser Only</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                <button type="button" onclick="downloadStoreBackup()" class="px-4 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold">Download Backup (JSON)</button>
+                <label class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-semibold cursor-pointer">
+                  Restore from Backup
+                  <input type="file" accept="application/json,.json" class="hidden" onchange="restoreStoreBackupFile(this)" />
+                </label>
+                <button type="button" onclick="confirmFactoryResetStore()" class="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold">Factory Reset Store Data</button>
               </div>
             </div>
-            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Email</label><input name="email" value="${escapeHTML(s.email)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-            <div><label class="text-xs font-semibold text-stone-600 block mb-1">WhatsApp</label><input name="whatsapp" value="${escapeHTML(s.whatsapp)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Delivery Charges</label><input type="number" name="deliveryCharges" value="${s.deliveryCharges}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-            <div><label class="text-xs font-semibold text-stone-600 block mb-1">Free Delivery Threshold</label><input type="number" name="freeDeliveryThreshold" value="${s.freeDeliveryThreshold}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-            <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Address</label><input name="address" value="${escapeHTML(s.address)}" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none" /></div>
-            <div class="sm:col-span-2"><label class="text-xs font-semibold text-stone-600 block mb-1">Hero Subtitle</label><textarea name="heroSubtitle" rows="2" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl outline-none">${escapeHTML(s.heroSubtitle)}</textarea></div>
-          </div>
-          <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold">Save Settings</button>
-        </form>`;
+          ` : ""}
+        </div>`;
     } else {
       const editing = state.products.find((p) => p.id === state.editingProductId);
       if (!state.draftProductVariants.length) {
