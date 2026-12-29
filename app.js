@@ -67,7 +67,8 @@
     pendingDeleteCallback: null,
     drivePickerTargetInputId: null,
     isLoadingStore: true,
-    isSyncing: false
+    isSyncing: false,
+    showAllReviews: false
   };
 
   function escapeHTML(str) {
@@ -2262,18 +2263,33 @@
       return;
     }
 
-    list.innerHTML = approved.map((r) => {
+    const limit = 4;
+    const visibleReviews = state.showAllReviews ? approved : approved.slice(0, limit);
+    const hasMore = approved.length > limit;
+
+    list.innerHTML = visibleReviews.map((r) => {
       const stars = Math.max(1, Math.min(5, Number(r.rating) || 5));
       return `
-        <article class="p-5 rounded-2xl bg-white border border-stone-200/90 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="font-semibold text-sm text-stone-900">${escapeHTML(r.name || "Anonymous")}</span>
-            <span class="text-accent-500 text-xs">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
+        <article class="p-5 rounded-2xl bg-white border border-stone-200/90 space-y-2.5 h-full flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-sm text-stone-900 truncate">${escapeHTML(r.name || "Anonymous")}</span>
+            <span class="text-accent-500 text-xs shrink-0">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
           </div>
-          <p class="text-sm text-stone-700">&ldquo;${escapeHTML(r.comment)}&rdquo;</p>
+          <p class="text-sm text-stone-700 leading-relaxed">&ldquo;${escapeHTML(r.comment)}&rdquo;</p>
         </article>`;
-    }).join("");
+    }).join("") + (hasMore ? `
+      <div class="sm:col-span-2 flex justify-center pt-1">
+        <button type="button" onclick="toggleAllReviews()" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white hover:bg-brand-50 border border-stone-300 hover:border-brand-700 text-xs font-semibold text-brand-900 transition-colors shadow-xs">
+          ${state.showAllReviews ? "Show Less Reviews" : `Show All Reviews (${approved.length})`}
+        </button>
+      </div>
+    ` : "");
   }
+
+  window.toggleAllReviews = function () {
+    state.showAllReviews = !state.showAllReviews;
+    renderReviewsSection();
+  };
 
   window.setReviewRating = function (rating) {
     const val = Math.max(1, Math.min(5, Number(rating) || 5));
