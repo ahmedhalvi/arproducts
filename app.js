@@ -511,12 +511,16 @@
       const pct = getDiscountPercent(v.originalPrice, v.price);
       const stock = getVariantStock(v);
       const isOut = stock !== null && stock <= 0;
+      const bulkMin = Number(p.bulkMinUnits) || 0;
+      const bulkAmt = Number(p.bulkDiscountAmount) || 0;
+      const hasBulk = bulkMin > 0 && bulkAmt > 0;
 
       return `
         <article onclick="openProductModal('${p.id}')" class="group bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs hover:shadow-xl transition-all cursor-pointer flex flex-col">
           <div class="relative aspect-[3/4] bg-stone-100 overflow-hidden">
             <img src="${escapeHTML(p.image)}" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.src='https://placehold.co/600x800/064e3b/fde68a?text=AR+Product'" />
             ${pct > 0 ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold shadow">${pct}% OFF</span>` : ""}
+            ${hasBulk ? `<span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-amber-500 text-brand-950 text-[10px] font-bold shadow">Buy ${bulkMin} Save ${formatPKR(bulkAmt)}</span>` : ""}
             ${isOut ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-stone-900 text-white text-[11px] font-bold shadow">Out of Stock</span>` : ""}
             <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-xs">${escapeHTML(p.category)}</span>
           </div>
@@ -671,6 +675,9 @@
     const pct = getDiscountPercent(v.originalPrice, v.price);
     const stock = getVariantStock(v);
     const isOut = stock !== null && stock <= 0;
+    const bulkMin = Number(prod.bulkMinUnits) || 0;
+    const bulkAmt = Number(prod.bulkDiscountAmount) || 0;
+    const hasBulk = bulkMin > 0 && bulkAmt > 0;
 
     wrap.innerHTML = `
       <div class="relative aspect-[3/4] md:aspect-auto bg-stone-100">
@@ -690,6 +697,7 @@
             </div>
           </div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-brand-900">${escapeHTML(prod.name)}</h3>
+          ${hasBulk ? `<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold"><i data-lucide="tag" class="w-3.5 h-3.5 text-amber-600"></i><span>Bulk Offer: Buy ${bulkMin}+ units &amp; save ${formatPKR(bulkAmt)}</span></div>` : ""}
           <p class="text-sm text-stone-600 leading-relaxed">${escapeHTML(prod.description || "")}</p>
           <div>
             <p class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">Select Size / Weight</p>
@@ -2157,15 +2165,23 @@
             </div>
             <div class="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-bold text-brand-900">Variants &amp; Stock</label>
+                <label class="text-xs font-bold text-brand-900">Variants, Price &amp; Stock</label>
                 <button type="button" onclick="addDraftVariantRow()" class="px-2 py-1 rounded-lg bg-brand-900 text-white text-[11px] font-semibold">+ Add</button>
               </div>
+              <div class="grid grid-cols-12 gap-1 text-[10px] font-semibold text-stone-500 px-0.5">
+                <span class="col-span-3">Size</span>
+                <span class="col-span-3">Orig (MRP)</span>
+                <span class="col-span-2">Sale</span>
+                <span class="col-span-2">Stock</span>
+                <span class="col-span-2"></span>
+              </div>
               ${state.draftProductVariants.map((v, i) => `
-                <div class="grid grid-cols-12 gap-1.5 items-center">
+                <div class="grid grid-cols-12 gap-1 items-center">
                   <input value="${escapeHTML(v.label)}" oninput="syncDraftVariant(${i},'label',this.value)" placeholder="250g" class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg" />
-                  <input type="number" value="${v.price || ""}" oninput="syncDraftVariant(${i},'price',this.value)" placeholder="Price" class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg" />
-                  <input type="number" value="${v.stock ?? ""}" oninput="syncDraftVariant(${i},'stock',this.value)" placeholder="Stock" class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg" />
-                  <button type="button" onclick="removeDraftVariantRow(${i})" class="col-span-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold">Remove</button>
+                  <input type="number" value="${v.originalPrice || ""}" oninput="syncDraftVariant(${i},'originalPrice',this.value)" placeholder="Orig" title="Original price before discount (optional)" class="col-span-3 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg" />
+                  <input type="number" value="${v.price || ""}" oninput="syncDraftVariant(${i},'price',this.value)" placeholder="Sale" title="Discounted / Selling price" class="col-span-2 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg" />
+                  <input type="number" value="${v.stock ?? ""}" oninput="syncDraftVariant(${i},'stock',this.value)" placeholder="Qty" title="Stock quantity" class="col-span-2 px-2 py-1.5 text-xs bg-white border border-stone-300 rounded-lg" />
+                  <button type="button" onclick="removeDraftVariantRow(${i})" class="col-span-2 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold" title="Remove variant">✕</button>
                 </div>`).join("")}
             </div>
             <div class="grid grid-cols-2 gap-2">
