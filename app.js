@@ -83,6 +83,15 @@
     return "Rs. " + Number(amount || 0).toLocaleString("en-PK");
   }
 
+  function formatDisplayDate(rawDate) {
+    if (!rawDate) return "—";
+    const parsed = new Date(rawDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    }
+    return String(rawDate).slice(0, 16);
+  }
+
   function getDiscountPercent(originalPrice, price) {
     const orig = Number(originalPrice) || 0;
     const curr = Number(price) || 0;
@@ -1097,7 +1106,20 @@
 
   window.closeAuthModal = function () {
     const modal = document.getElementById("auth-modal");
-    if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      const dialog = modal.firstElementChild;
+      if (dialog) {
+        dialog.classList.remove("max-w-5xl", "w-full", "h-[90vh]", "flex", "flex-col");
+        dialog.classList.add("max-w-md", "w-full");
+      }
+      const body = document.getElementById("auth-modal-body");
+      if (body) {
+        body.classList.remove("flex-1", "max-h-none");
+        body.classList.add("max-h-[82vh]");
+      }
+    }
   };
 
   window.switchAuthTab = function (tab, ev) {
@@ -1111,12 +1133,21 @@
   };
 
   function renderAuthModal() {
+    const modal = document.getElementById("auth-modal");
+    const dialog = modal?.firstElementChild;
     const title = document.getElementById("auth-modal-title");
     const body = document.getElementById("auth-modal-body");
     if (!body) return;
 
     if (state.currentUser) {
-      if (title) title.textContent = "My Account";
+      if (dialog) {
+        dialog.classList.remove("max-w-md");
+        dialog.classList.add("max-w-5xl", "w-full", "h-[90vh]", "flex", "flex-col");
+      }
+      body.classList.remove("max-h-[82vh]");
+      body.classList.add("flex-1", "max-h-none");
+
+      if (title) title.textContent = "My Account & Orders";
       const u = state.currentUser;
       const userEmail = String(u.email || "").trim().toLowerCase();
       const userPhone = String(u.phone || "").replace(/\D/g, "");
@@ -1140,54 +1171,58 @@
       const addressText = [u.address, u.area, u.city].filter(Boolean).join(", ") || "-";
 
       body.innerHTML = `
-        <div class="space-y-4 text-sm">
-          <div class="p-4 rounded-2xl bg-cream border border-stone-200 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-12 h-12 rounded-full bg-brand-900 text-accent-400 flex items-center justify-center text-xl font-bold shrink-0">
-                ${escapeHTML(u.avatar || "🌿")}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-sm h-full">
+          <!-- Left Column: Profile & Stats -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="p-4 rounded-2xl bg-cream border border-stone-200 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-full bg-brand-900 text-accent-400 flex items-center justify-center text-xl font-bold shrink-0">
+                  ${escapeHTML(u.avatar || "🌿")}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-display font-bold text-brand-900 text-base truncate">${escapeHTML(u.name || "Customer")}</p>
+                  <p class="text-xs text-stone-500 truncate">${escapeHTML(u.email || "")}</p>
+                </div>
               </div>
-              <div class="min-w-0">
-                <p class="font-display font-bold text-brand-900 text-base truncate">${escapeHTML(u.name || "Customer")}</p>
-                <p class="text-xs text-stone-500 truncate">${escapeHTML(u.email || "")}</p>
+              <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 shrink-0">
+                Sign Out
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-3.5 rounded-xl bg-brand-50/70 border border-brand-200/70">
+                <p class="text-[11px] font-semibold text-stone-500">Total Orders</p>
+                <p class="font-display text-2xl font-bold text-brand-900 mt-0.5">${allMyOrders.length}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                <p class="text-[11px] font-semibold text-stone-500">Total Spent</p>
+                <p class="font-display text-2xl font-bold text-brand-900 mt-0.5">${formatPKR(totalSpent)}</p>
               </div>
             </div>
-            <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 shrink-0">
-              Sign Out
-            </button>
-          </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="p-3 rounded-xl bg-brand-50/70 border border-brand-200/70">
-              <p class="text-[11px] font-semibold text-stone-500">Total Orders</p>
-              <p class="font-display text-xl font-bold text-brand-900">${allMyOrders.length}</p>
-            </div>
-            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
-              <p class="text-[11px] font-semibold text-stone-500">Total Spent</p>
-              <p class="font-display text-xl font-bold text-brand-900">${formatPKR(totalSpent)}</p>
+            <div class="rounded-2xl border border-stone-200 p-4 space-y-2.5 text-xs bg-white">
+              <h4 class="font-nav font-bold uppercase tracking-wider text-stone-500 mb-1.5">Registration Profile</h4>
+              <div class="flex justify-between gap-2"><span class="text-stone-500">Phone</span><span class="font-semibold text-stone-800">${escapeHTML(u.phone || "-")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-500">City</span><span class="font-semibold text-stone-800">${escapeHTML(u.city || "-")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-500">Area</span><span class="font-semibold text-stone-800">${escapeHTML(u.area || "-")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-500">Address</span><span class="font-semibold text-stone-800 text-right">${escapeHTML(addressText)}</span></div>
             </div>
           </div>
 
-          <div class="rounded-2xl border border-stone-200 p-4 space-y-2 text-xs bg-white">
-            <h4 class="font-nav font-bold uppercase tracking-wider text-stone-500 mb-1.5">Registration Profile</h4>
-            <div class="flex justify-between gap-2"><span class="text-stone-500">Phone</span><span class="font-semibold text-stone-800">${escapeHTML(u.phone || "-")}</span></div>
-            <div class="flex justify-between gap-2"><span class="text-stone-500">City</span><span class="font-semibold text-stone-800">${escapeHTML(u.city || "-")}</span></div>
-            <div class="flex justify-between gap-2"><span class="text-stone-500">Area</span><span class="font-semibold text-stone-800">${escapeHTML(u.area || "-")}</span></div>
-            <div class="flex justify-between gap-2"><span class="text-stone-500">Address</span><span class="font-semibold text-stone-800 text-right">${escapeHTML(addressText)}</span></div>
-          </div>
-
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <h4 class="font-nav text-xs font-bold uppercase tracking-wider text-stone-500">Order History</h4>
-              <div class="flex items-center gap-1">
+          <!-- Right Column: Scrollable Order History -->
+          <div class="lg:col-span-8 flex flex-col min-h-0 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-stone-200">
+              <h4 class="font-display text-lg font-bold text-brand-900">Order History <span class="text-xs font-sans font-semibold text-stone-500">(${myOrders.length})</span></h4>
+              <div class="flex items-center gap-1.5 flex-wrap">
                 ${["All", "Pending", "Confirmed", "Delivered"].map((st) => `
-                  <button type="button" onclick="state.userOrderFilter='${st}'; renderAuthModal();" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${filter === st ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-600 border-stone-200 hover:border-brand-700"}">${st}</button>
+                  <button type="button" onclick="state.userOrderFilter='${st}'; renderAuthModal();" class="px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${filter === st ? "bg-brand-900 text-white border-brand-900" : "bg-white text-stone-600 border-stone-200 hover:border-brand-700"}">${st}</button>
                 `).join("")}
               </div>
             </div>
 
             ${
               myOrders.length
-                ? `<div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                ? `<div class="space-y-3 overflow-y-auto pr-1 flex-1">
                     ${myOrders.map((o) => {
                       const stLower = String(o.status || "Pending").toLowerCase();
                       const badgeCls = stLower.includes("deliver")
@@ -1197,27 +1232,36 @@
                           : "bg-amber-100 text-amber-800";
                       const itemsSummary = (o.items || []).map((it) => `${escapeHTML(it.name || "Item")} (${escapeHTML(it.variationLabel || "Standard")}) ×${Number(it.qty) || 1}`).join(", ");
                       return `
-                        <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70 text-xs space-y-1.5">
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-stone-900">${escapeHTML(o.id)}</span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeCls}">${escapeHTML(o.status || "Pending")}</span>
+                        <div class="p-4 rounded-2xl border border-stone-200 bg-stone-50/70 text-xs space-y-2 hover:border-brand-700/40 transition-colors">
+                          <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-2">
+                              <span class="font-bold text-sm text-stone-900">${escapeHTML(o.id)}</span>
+                              <span class="text-[11px] text-stone-500">• ${escapeHTML(formatDisplayDate(o.date))}</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badgeCls}">${escapeHTML(o.status || "Pending")}</span>
                           </div>
-                          <p class="text-[11px] text-stone-500">${escapeHTML(o.date || "—")} · ${(o.items || []).length} item(s)</p>
-                          ${itemsSummary ? `<p class="text-[11px] text-stone-700 leading-relaxed">${itemsSummary}</p>` : ""}
-                          <div class="flex items-center justify-between pt-1 border-t border-stone-200/70">
-                            <span class="text-[11px] text-stone-500">COD Total</span>
-                            <span class="font-bold text-brand-900">${formatPKR(o.total || 0)}</span>
+                          ${itemsSummary ? `<p class="text-xs text-stone-700 leading-relaxed">${itemsSummary}</p>` : ""}
+                          <div class="flex items-center justify-between pt-2 border-t border-stone-200/70">
+                            <span class="text-[11px] text-stone-500">${(o.items || []).length} item(s) · Cash on Delivery</span>
+                            <span class="text-sm font-bold text-brand-900">${formatPKR(o.total || 0)}</span>
                           </div>
                         </div>
                       `;
                     }).join("")}
                   </div>`
-                : `<p class="text-xs text-stone-500 bg-stone-50 border border-dashed border-stone-300 rounded-xl p-4 text-center">No ${escapeHTML(filter.toLowerCase())} orders found.</p>`
+                : `<p class="text-xs text-stone-500 bg-stone-50 border border-dashed border-stone-300 rounded-2xl p-8 text-center">No ${escapeHTML(filter.toLowerCase())} orders found.</p>`
             }
           </div>
         </div>`;
       return;
     }
+
+    if (dialog) {
+      dialog.classList.remove("max-w-5xl", "h-[90vh]", "flex", "flex-col");
+      dialog.classList.add("max-w-md", "w-full");
+    }
+    body.classList.remove("flex-1", "max-h-none");
+    body.classList.add("max-h-[82vh]");
 
     if (title) title.textContent = state.authTab === "register" ? "Create Account" : "Login";
     body.innerHTML = `
